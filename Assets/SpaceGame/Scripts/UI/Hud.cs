@@ -15,6 +15,7 @@ namespace SpaceGame
         public Airlock airlock;
         public Mission mission;
         public BuildMode building;
+        public BlackHole blackHole;
         public Camera view;
 
         [Header("On foot")]
@@ -92,7 +93,7 @@ namespace SpaceGame
             catalogue.text = building.Catalogue;
             flightPanel.SetActive(flying);
             suitPanel.SetActive(outside);
-            blackout.color = new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, spacewalk.Blackout));
+            blackout.color = new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, Mathf.Max(spacewalk.Blackout, blackHole.Blackout)));
 
             if (GameInput.HelpPressed) showHelp = !showHelp;
             help.text = !showHelp ? "" : flying ? FlightHelp : outside ? SuitHelp : planning ? PlanHelp : decorating ? BuildHelp : FootHelp;
@@ -140,10 +141,11 @@ namespace SpaceGame
 
         void UpdateFlight()
         {
-            speed.text = ship.EnginesOnline
-                ? $"{ship.Speed:0} m/s"
-                : "ENGINES OFFLINE\nrepair in the engine room";
-            speed.color = ship.EnginesOnline ? Normal : Danger;
+            speed.text =
+                ship.Caught ? $"{ship.Speed:0} m/s\ncaught in orbit" :
+                !ship.EnginesOnline ? "ENGINES OFFLINE\nrepair in the engine room" :
+                ship.Pull >= 1f ? $"{ship.Speed:0} m/s\nblack hole pulls at {ship.Pull:0} m/s" : $"{ship.Speed:0} m/s";
+            speed.color = ship.EnginesOnline && ship.Pull < ship.cruiseSpeed ? Normal : Danger;
 
             throttleFill.fillAmount = Mathf.Abs(ship.Throttle);
             throttleFill.color = ship.Boosting || ship.Throttle < 0f ? Danger : Normal;

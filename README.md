@@ -4,6 +4,7 @@ First-person space game for Unity **6000.7.1f1** (URP). Walk around a small ship
 Recover the five survey beacons; if the hull gets damaged, repair it in the engine room.
 Stop the ship and use the airlock, on the left of the cabin, to go outside.
 Now and then a UFO flies by and watches you from a distance.
+Far away there is a black hole. Look, but don't get too close.
 Press **B** to add rooms to the ship and furnish it the way you like.
 
 ## Open it
@@ -61,11 +62,23 @@ A gamepad works too.
 - Oxygen lasts 3 minutes and the RCS tank holds 40 seconds of thrust. The airlock refills both.
 - If the oxygen runs out, the ship reels you back in. With an empty tank, hold R for the same.
 
+### Black hole
+
+| Distance to the centre | |
+|---|---|
+| 18 km | It starts to pull. The speed readout shows how hard. |
+| 9 km | The pull beats full throttle. Turn around and boost. |
+| 5 km | Point of no return: you are caught in an orbit that shrinks for about a minute. |
+
+When the ship falls in, it is put back where it started. Beacons, hull and rooms stay as they were.
+
 ## Change it
 
 - `Scripts/`: gameplay. Flight feel is tuned on the **Ship** object in the inspector (`ShipFlight`),
   suit limits on the **Player** object (`Spacewalk`, `Tether`),
   how often the visitor comes on **Universe > UFO** (`Ufo`; its menu has **Visit Now** for testing).
+- Black hole: size, pull and orbit time on **Universe > Black Hole** (`BlackHole`),
+  the look on the **Black Hole** material.
 - New furniture: `Editor/ShipBuilder.Furniture.cs`. Kinds of rooms: `Scripts/Build/RoomPreset.cs`.
 - `Editor/`: code that models the ship, planets and HUD and builds the scene.
 - **Space Game > Rebuild Scene** runs that code again. It overwrites manual edits to `Main.unity`.

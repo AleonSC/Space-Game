@@ -48,7 +48,7 @@ namespace SpaceGame
 
             engineLoop.volume = spacewalk.Active ? 0f : 0.08f + 0.3f * power; // no sound in vacuum
             engineLoop.pitch = 0.75f + 0.45f * power;
-            if (ship.Boosting) cameraRig.Shake(2.3f * Time.deltaTime);
+            if (ship.Boosting) cameraRig.Tremble(0.4f);
         }
 
         void OnImpact(float speed)

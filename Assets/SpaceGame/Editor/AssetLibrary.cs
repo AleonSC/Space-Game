@@ -17,7 +17,7 @@ namespace SpaceGame.EditorTools
         // Ship exterior
         public readonly Material hull, hullDark, hullAccent, engineGlow, exhaust, glass, tetherGlow, tetherLine;
         // Space
-        public readonly Material rock, planet, moon, gasGiant, planetAir, giantAir, rings, beaconGlow, reactor, dust, sky;
+        public readonly Material rock, planet, moon, gasGiant, planetAir, giantAir, rings, beaconGlow, reactor, dust, sky, blackHole;
         public readonly Material ufoHull, ufoRim, ufoDome, ufoGlow;
         // Furniture and colours to choose from in build mode
         public readonly Material leaf, soil, water, lampGlow, growGlow, picture, hologram, ghost, blockedGhost;
@@ -68,6 +68,8 @@ namespace SpaceGame.EditorTools
             ufoGlow = Glow("Ufo Glow", new Color(0.7f, 0.3f, 1f), 6f);
             dust = Additive("Dust", Color.white, 1f);
             sky = Custom("Sky", "SpaceGame/Starfield");
+            blackHole = Lens("Black Hole", new[] { planet, moon, gasGiant }, new[] { planetAir, null, giantAir }, rings);
+            rings.renderQueue = blackHole.renderQueue; // so whichever is closer is drawn last
 
             leaf = Lit("Leaf", new Color(0.16f, 0.42f, 0.13f), 0f, 0.35f);
             soil = Lit("Soil", new Color(0.13f, 0.08f, 0.05f), 0f, 0.05f);
@@ -214,6 +216,21 @@ namespace SpaceGame.EditorTools
         {
             Material material = Custom(name, "SpaceGame/Atmosphere");
             material.SetColor("_Color", color);
+            return material;
+        }
+
+        /// <summary>The black hole draws what is behind it itself, so it gets the looks of the planets.</summary>
+        static Material Lens(string name, Material[] planets, Material[] airs, Material rings)
+        {
+            Material material = Custom(name, "SpaceGame/Black Hole");
+            for (int i = 0; i < planets.Length; i++)
+            {
+                material.SetTexture($"_PlanetMap{i}", planets[i].GetTexture("_BaseMap"));
+                material.SetColor($"_Air{i}", airs[i] != null ? airs[i].GetColor("_Color") : Color.black);
+            }
+            material.SetTexture("_RingMap", rings.GetTexture("_MainTex"));
+            material.SetColor("_RingColor", rings.GetColor("_Color"));
+            material.SetFloat("_RingIntensity", rings.GetFloat("_Intensity"));
             return material;
         }
 

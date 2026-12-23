@@ -48,7 +48,8 @@ namespace SpaceGame
 
         public override string Prompt =>
             state == State.Vacuum ? "Close the hatch" :
-            ship.AtRest ? "Go outside" : "Stop the ship to use the airlock";
+            ship.AtRest ? "Go outside" :
+            ship.Pull > 0f ? "Get away from the black hole to use the airlock" : "Stop the ship to use the airlock";
 
         public override bool Available => PlayerInChamber && (state == State.Pressurised || state == State.Vacuum);
 

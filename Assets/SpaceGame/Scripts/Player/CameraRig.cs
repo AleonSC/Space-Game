@@ -35,6 +35,9 @@ namespace SpaceGame
         /// <summary>Adds camera shake. 1 is a heavy hit.</summary>
         public void Shake(float amount) => shake = Mathf.Clamp(shake + amount, 0f, 1.5f);
 
+        /// <summary>Keeps the camera shaking at least this much. Call it every frame.</summary>
+        public void Tremble(float amount) => shake = Mathf.Max(shake, amount);
+
         void LateUpdate()
         {
             blend = Mathf.Min(1f, blend + Time.deltaTime / blendTime);

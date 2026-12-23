@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "4";
+        const string Version = "5";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -122,6 +122,13 @@ namespace SpaceGame.EditorTools
             space.Ufo.spacewalk = interactor.spacewalk;
             space.Ufo.view = hud.view;
             space.Ufo.hud = hud;
+
+            ship.Flight.blackHole = space.Hole;
+            space.Hole.ship = ship.Flight;
+            space.Hole.cameraRig = rig;
+            space.Hole.hud = hud;
+            space.Hole.rumble = Loop(space.Hole.gameObject, "Audio/rumble_loop.wav", 0f);
+            hud.blackHole = space.Hole;
 
             DeckPlan deckPlan = HudBuilder.BuildDeckPlan(hud);
             deckPlan.structure = ship.Structure;

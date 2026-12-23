@@ -30,6 +30,7 @@ namespace SpaceGame
 
         public Transform universe;
         public ShipHull hull;
+        public BlackHole blackHole;
 
         [Header("Speed (m/s)")]
         public float cruiseSpeed = 120f;
@@ -69,6 +70,10 @@ namespace SpaceGame
 
         public float Speed => Velocity.magnitude;
         public bool AtRest => Speed < 0.5f && Mathf.Abs(Throttle) < 0.01f;
+        /// <summary>How fast the black hole draws the ship in, in m/s.</summary>
+        public float Pull { get; private set; }
+        /// <summary>In orbit around the black hole, for good.</summary>
+        public bool Caught => blackHole != null && blackHole.Caught;
         public bool EnginesOnline => hull == null || !hull.Disabled;
         /// <summary>How much longer, and wider to each side, the ship is because of added rooms.</summary>
         public float AddedLength { get; private set; }
@@ -103,6 +108,15 @@ namespace SpaceGame
 
         public void AllStop() => Throttle = 0f;
 
+        /// <summary>Puts the ship back where the game started.</summary>
+        public void Restart()
+        {
+            Position = Velocity = AngularVelocity = Vector3.zero;
+            Rotation = Quaternion.identity;
+            Throttle = Pull = 0f;
+            ApplyPose();
+        }
+
         /// <summary>Advances the simulation. Separate from Update so it can be tested on its own.</summary>
         public void Step(float dt)
         {
@@ -113,9 +127,10 @@ namespace SpaceGame
                 Throttle = 0f;
             }
 
+            Boosting = controls.boost && EnginesOnline;
             Turn(dt);
-            Accelerate(dt);
-            Position += Velocity * dt;
+            if (Caught) Orbit(dt);
+            else Fly(dt);
             Collide();
         }
 
@@ -126,15 +141,29 @@ namespace SpaceGame
             Rotation = (Rotation * Quaternion.Euler(AngularVelocity * dt)).normalized;
         }
 
-        void Accelerate(float dt)
+        void Orbit(float dt)
         {
+            Vector3 position = Position, velocity = Velocity;
+            Quaternion rotation = Rotation;
+            blackHole.Orbit(ref position, ref velocity, ref rotation, dt);
+            Position = position;
+            Velocity = velocity;
+            Rotation = rotation;
+        }
+
+        void Fly(float dt)
+        {
+            Vector3 flow = blackHole != null ? blackHole.Flow(Position) : Vector3.zero;
+            Pull = flow.magnitude;
+
             // Flight assist: thrusters steer the velocity towards where the ship points.
-            Boosting = controls.boost && EnginesOnline;
             float forward = Boosting ? boostSpeed : Throttle * cruiseSpeed;
             var wanted = new Vector3(controls.strafe.x * strafeSpeed, controls.strafe.y * strafeSpeed, forward);
             bool fast = Boosting || Speed > cruiseSpeed * 1.05f;
             float thrust = fast ? boostAcceleration : acceleration;
-            Velocity = Vector3.MoveTowards(Velocity, Rotation * wanted, thrust * dt);
+            Velocity = Vector3.MoveTowards(Velocity, flow + Rotation * wanted, thrust * dt);
+            Position += Velocity * dt;
+            if (blackHole != null) blackHole.Catch(Position, Velocity);
         }
 
         void Collide()

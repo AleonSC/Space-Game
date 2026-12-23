@@ -11,6 +11,8 @@ namespace SpaceGame
         public float range = 70f;
         public float clearRadius = 9f;
         public float streakSeconds = 0.035f;
+        [Tooltip("Longer ones would reach through the ship.")]
+        public float maxStreak = 18f;
         public Color color = new Color(0.65f, 0.8f, 1f, 1f);
 
         Mesh mesh;
@@ -47,7 +49,7 @@ namespace SpaceGame
             Vector3 travelled = ship.Velocity * Time.deltaTime;
             Quaternion toShip = Quaternion.Inverse(ship.Rotation);
             // Never shorter than a few centimetres, so specks stay visible when drifting.
-            Vector3 streak = toShip * ship.Velocity * streakSeconds + new Vector3(0f, 0f, 0.05f);
+            Vector3 streak = Vector3.ClampMagnitude(toShip * ship.Velocity * streakSeconds, maxStreak) + new Vector3(0f, 0f, 0.05f);
 
             for (int i = 0; i < count; i++)
             {

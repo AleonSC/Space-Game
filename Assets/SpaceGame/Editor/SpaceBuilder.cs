@@ -8,11 +8,13 @@ namespace SpaceGame.EditorTools
     public sealed class SpaceBuilder
     {
         const float AirThickness = 1.06f;
+        const float RingInnerRadius = 0.55f;
 
         static readonly Vector3 SunDirection = new Vector3(-0.8f, 0.42f, -0.32f).normalized;
         static readonly Vector3 PlanetPosition = new Vector3(3600f, -900f, 7600f);
         static readonly Vector3 MoonPosition = new Vector3(-3300f, 700f, 5200f);
         static readonly Vector3 GiantPosition = new Vector3(-19000f, 5200f, 26000f);
+        static readonly Vector3 HolePosition = new Vector3(9000f, 11000f, 43000f);
         static readonly Vector3 StationPosition = new Vector3(420f, 30f, 1100f);
         static readonly Vector3 FieldPosition = new Vector3(-700f, 60f, 2600f);
 
@@ -24,6 +26,7 @@ namespace SpaceGame.EditorTools
         public Transform Root { get; }
         public Light Sun { get; private set; }
         public Ufo Ufo { get; private set; }
+        public BlackHole Hole { get; private set; }
         public Beacon[] Beacons => beacons.ToArray();
 
         public SpaceBuilder(AssetLibrary assets)
@@ -36,10 +39,11 @@ namespace SpaceGame.EditorTools
         public void Build()
         {
             BuildSun();
-            BuildPlanet("Thalassa", PlanetPosition, 1800f, assets.planet, assets.planetAir, 0.12f);
-            BuildPlanet("Cinder", MoonPosition, 380f, assets.moon, null, 0.2f);
-            BuildPlanet("Goliath", GiantPosition, 6500f, assets.gasGiant, assets.giantAir, 0.15f);
-            BuildRings();
+            Transform thalassa = BuildPlanet("Thalassa", PlanetPosition, 1800f, assets.planet, assets.planetAir, 0.12f);
+            Transform cinder = BuildPlanet("Cinder", MoonPosition, 380f, assets.moon, null, 0.2f);
+            Transform goliath = BuildPlanet("Goliath", GiantPosition, 6500f, assets.gasGiant, assets.giantAir, 0.15f);
+            Transform rings = BuildRings();
+            BuildBlackHole(new[] { thalassa, cinder, goliath }, rings);
             BuildStation();
             BuildAsteroids();
             BuildUfo();
@@ -63,7 +67,8 @@ namespace SpaceGame.EditorTools
             assets.sky.SetVector("_SunDirection", SunDirection);
         }
 
-        void BuildPlanet(string name, Vector3 position, float radius, Material surface, Material air, float spin)
+        /// <returns>The solid part.</returns>
+        Transform BuildPlanet(string name, Vector3 position, float radius, Material surface, Material air, float spin)
         {
             Transform planet = ShipBuilder.Child(Root, name);
             planet.localPosition = position;
@@ -83,6 +88,7 @@ namespace SpaceGame.EditorTools
 
             Obstacle(planet, edge);
             Nav(planet, name, edge);
+            return ground;
         }
 
         Transform Ball(Transform parent, string name, float radius, Material material)
@@ -93,13 +99,35 @@ namespace SpaceGame.EditorTools
             return ball;
         }
 
-        void BuildRings()
+        Transform BuildRings()
         {
             Transform rings = ShipBuilder.Child(Root, "Goliath Rings");
             rings.localPosition = GiantPosition;
             rings.localRotation = Quaternion.Euler(17f, 0f, -21f);
             rings.localScale = Vector3.one * 15500f;
-            Render(rings, assets.Store(SpaceMeshes.Ring("Rings", 0.55f)), assets.rings).shadowCastingMode = ShadowCastingMode.Off;
+            Render(rings, assets.Store(SpaceMeshes.Ring("Rings", RingInnerRadius)), assets.rings).shadowCastingMode = ShadowCastingMode.Off;
+            return rings;
+        }
+
+        /// <param name="planets">In the order of the maps in the black hole's material.</param>
+        void BuildBlackHole(Transform[] planets, Transform rings)
+        {
+            const float lensRadius = 15f; // in horizon radii
+            Transform holder = ShipBuilder.Child(Root, "Black Hole");
+            holder.localPosition = HolePosition;
+            holder.localRotation = Quaternion.Euler(-24f, 12f, 17f);
+            Hole = holder.gameObject.AddComponent<BlackHole>();
+            Nav(holder, "Black Hole", Hole.noReturn);
+
+            Transform lens = Ball(holder, "Lens", Hole.horizon * lensRadius, assets.blackHole);
+            lens.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            assets.blackHole.SetFloat("_LensRadius", lensRadius);
+            assets.blackHole.SetFloat("_ShellScale", AirThickness);
+            assets.blackHole.SetFloat("_RingInner", RingInnerRadius);
+            assets.blackHole.SetVector("_SunDirection", SunDirection);
+            var view = lens.gameObject.AddComponent<BlackHoleLens>();
+            view.planets = planets;
+            view.rings = rings;
         }
 
         void BuildAsteroids()

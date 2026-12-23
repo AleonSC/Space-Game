@@ -64,7 +64,7 @@ namespace SpaceGame
             switch (state)
             {
                 case State.Away:
-                    if (timer <= 0f) Arrive();
+                    if (timer <= 0f && ship.Pull <= 0f) Arrive();
                     return;
 
                 case State.Arriving:
@@ -143,6 +143,7 @@ namespace SpaceGame
         {
             get
             {
+                if (ship.Pull > 0f) return true; // it knows better than to go near a black hole
                 Vector3 toUfo = position - ship.Position;
                 return toUfo.magnitude < passDistance * 0.6f || Vector3.Dot(ship.Velocity, toUfo.normalized) > scareSpeed;
             }
