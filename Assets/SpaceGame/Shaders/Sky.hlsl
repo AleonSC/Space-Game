@@ -3,37 +3,10 @@
 #ifndef SPACEGAME_SKY_INCLUDED
 #define SPACEGAME_SKY_INCLUDED
 
+#include "Noise.hlsl"
+
 float4x4 _SkyRotation; // global, set by ShipFlight
-
-float3 Hash3(float3 p)
-{
-    p = frac(p * float3(0.1031, 0.1030, 0.0973));
-    p += dot(p, p.yxz + 33.33);
-    return frac((p.xxy + p.yxx) * p.zyx);
-}
-
-float ValueNoise(float3 p)
-{
-    float3 cell = floor(p), f = frac(p);
-    f = f * f * (3.0 - 2.0 * f);
-    #define CORNER(i, j, k) Hash3(cell + float3(i, j, k)).x
-    return lerp(
-        lerp(lerp(CORNER(0, 0, 0), CORNER(1, 0, 0), f.x), lerp(CORNER(0, 1, 0), CORNER(1, 1, 0), f.x), f.y),
-        lerp(lerp(CORNER(0, 0, 1), CORNER(1, 0, 1), f.x), lerp(CORNER(0, 1, 1), CORNER(1, 1, 1), f.x), f.y), f.z);
-    #undef CORNER
-}
-
-float Fractal(float3 p)
-{
-    float sum = 0.0, weight = 0.5;
-    for (int i = 0; i < 5; i++)
-    {
-        sum += ValueNoise(p) * weight;
-        p = p * 2.03 + 17.1;
-        weight *= 0.5;
-    }
-    return sum;
-}
+float4 _SunDisc;       // global, set by SolarSystem: the direction in universe space, and how big it looks (radians)
 
 // One star per grid cell, on average. Stars never get smaller than a pixel, so they do not shimmer.
 float3 StarLayer(float3 direction, float gridSize, float chance, float pixel)
@@ -56,6 +29,18 @@ float3 SkyDirection(float3 directionWS)
     return normalize(direction);
 }
 
+/// A disc with a soft glow. Closer to the sun it looks bigger, but not any brighter altogether.
+/// @param off  The angle to the centre of the sun.
+float SunColor(float off, float pixel, float size)
+{
+    if (size <= 0.0) return 0.0; // not set yet, e.g. in edit mode
+    float edge = max(pixel, size * 0.02);
+    float disc = 1.0 - smoothstep(size - edge * 0.5, size + edge, off);
+    disc *= 0.55 + 0.45 * sqrt(saturate(1.0 - off * off / (size * size))); // darker towards the edge
+    float outside = max(0.0, off - size), squared = outside * outside;
+    return disc * min(1.0, 0.02 / size) + exp(-squared * 450.0) * 0.12 + exp(-squared * 30.0) * 0.008;
+}
+
 /// @param pixel  How far apart the directions of neighbouring pixels are.
 float3 SkyColor(float3 direction, float pixel)
 {
@@ -73,12 +58,7 @@ float3 SkyColor(float3 direction, float pixel)
                  + StarLayer(direction.yzx, 170.0, 0.02 + 0.35 * band, pixel) * 0.3;
     color += stars * _StarBrightness;
 
-    // Sun: a hard disc with a soft glow
-    float sun = dot(direction, normalize(_SunDirection.xyz));
-    float disc = smoothstep(0.99988, 0.99993, sun);
-    float glow = pow(saturate(sun), 900.0) * 0.12 + pow(saturate(sun), 60.0) * 0.008;
-    color += _SunColor.rgb * (disc + glow);
-    return color;
+    return color + SunColor(length(direction - _SunDisc.xyz), pixel, _SunDisc.w) * _SunColor.rgb;
 }
 
 #endif

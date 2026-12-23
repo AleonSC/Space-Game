@@ -12,11 +12,37 @@ namespace SpaceGame
         public string label = "Unknown";
         [Tooltip("Distance is measured to the surface.")]
         public float surfaceRadius;
+        [Tooltip("When this is the target, the warp drive stops this far from the centre. 0 leaves it to the planet it is on.")]
+        public float warpStop;
+        [Tooltip("The warp drive heads for a place this far above it, so that no hills are in the way.")]
+        public float warpHeight;
 
-        /// <summary>Metres from the ship, which always sits at the world origin.</summary>
-        public float Distance => Mathf.Max(0f, transform.position.magnitude - surfaceRadius);
+        CelestialBody body;
+        Vector3 offset;
 
-        void OnEnable() => all.Add(this);
+        /// <summary>From the ship, in universe space.</summary>
+        public Vector3d FromShip => body.FromShip + offset;
+        /// <summary>Metres from the ship to the centre.</summary>
+        public float CenterDistance => body != null
+            ? (float)FromShip.magnitude
+            : transform.position.magnitude; // the ship always sits at the world origin
+
+        /// <summary>Where the warp drive heads for, from the ship in universe space.</summary>
+        public Vector3d WarpGoal => body != null ? body.FromShip + offset + ((Vector3d)offset).normalized * warpHeight : default;
+        public CelestialBody Body => body;
+        /// <summary>From the centre of the body it belongs to.</summary>
+        public Vector3 FromBody => offset;
+
+        /// <summary>Metres from the ship to the surface.</summary>
+        public float Distance => Mathf.Max(0f, CenterDistance - surfaceRadius);
+
+        void OnEnable()
+        {
+            body = GetComponentInParent<CelestialBody>();
+            if (body != null) offset = body.OffsetOf(transform);
+            all.Add(this);
+        }
+
         void OnDisable() => all.Remove(this);
     }
 }

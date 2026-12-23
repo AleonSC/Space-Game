@@ -46,6 +46,7 @@ namespace SpaceGame.EditorTools
             Airlock = panel.gameObject.AddComponent<Airlock>();
             Airlock.ship = Flight;
             Airlock.spacewalk = spacewalk;
+            Airlock.ramp = BuildRamp();
             Airlock.innerDoor = inner;
             Airlock.outerDoor = outer;
             Airlock.status = ScreenText(panel, "Status", new Vector3(0f, 0.04f, -0.07f), Quaternion.identity, new Vector2(0.52f, 0.22f));

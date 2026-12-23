@@ -1,6 +1,6 @@
-// A black hole. Follows each view ray as gravity bends it, through the glowing disc and on to the stars and planets
-// behind it. Drawn on the inside of a sphere around the hole. The bending fades out towards the edge of that sphere,
-// so there is no seam. Lengths are in horizon radii.
+// A black hole. Follows each view ray as gravity bends it, through the glowing disc and on to the stars behind it.
+// The planets are so far away that they would be smaller than a pixel there. Drawn on the inside of a sphere around
+// the hole. The bending fades out towards the edge of that sphere, so there is no seam. Lengths are in horizon radii.
 Shader "SpaceGame/Black Hole"
 {
     Properties
@@ -15,32 +15,17 @@ Shader "SpaceGame/Black Hole"
         _DiscSpeed("Disc Speed", Range(0, 10)) = 3
 
         [Header(Same as the sky)]
-        _SunDirection("Sun Direction (universe space)", Vector) = (0, 0.5, 1, 0)
         [HDR] _SunColor("Sun Color", Color) = (14, 12.5, 10.5, 1)
         _StarBrightness("Star Brightness", Range(0, 5)) = 1.6
         _NebulaBrightness("Nebula Brightness", Range(0, 2)) = 0.55
         _NebulaColorA("Nebula Color A", Color) = (0.10, 0.16, 0.38, 1)
         _NebulaColorB("Nebula Color B", Color) = (0.38, 0.13, 0.26, 1)
-
-        [Header(What can be behind it)]
-        [NoScaleOffset] _PlanetMap0("Planet 0", 2D) = "black" {}
-        [NoScaleOffset] _PlanetMap1("Planet 1", 2D) = "black" {}
-        [NoScaleOffset] _PlanetMap2("Planet 2", 2D) = "black" {}
-        _Air0("Air 0", Color) = (0, 0, 0, 1)
-        _Air1("Air 1", Color) = (0, 0, 0, 1)
-        _Air2("Air 2", Color) = (0, 0, 0, 1)
-        [NoScaleOffset] _RingMap("Rings", 2D) = "black" {}
-        _AirStrength("Air Strength", Range(0, 4)) = 1.3
-        _ShellScale("Air Radius / Planet Radius", Float) = 1.06
-        _RingColor("Ring Color", Color) = (0, 0, 0, 1)
-        _RingIntensity("Ring Intensity", Float) = 0.55
-        _RingInner("Ring Inner Edge", Range(0, 0.99)) = 0.55
     }
 
     SubShader
     {
-        // In the same queue as the planets' air and rings, so whichever is closer is drawn last
-        Tags { "Queue" = "Transparent-10" "RenderType" = "Transparent" "IgnoreProjector" = "True" "RenderPipeline" = "UniversalPipeline" }
+        // Before the planets' air and rings, which are always closer
+        Tags { "Queue" = "Transparent-20" "RenderType" = "Transparent" "IgnoreProjector" = "True" "RenderPipeline" = "UniversalPipeline" }
         Blend SrcAlpha OneMinusSrcAlpha
         Cull Front
         ZWrite Off
@@ -56,19 +41,11 @@ Shader "SpaceGame/Black Hole"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                float4 _SunDirection;
                 float4 _SunColor;
                 float4 _NebulaColorA;
                 float4 _NebulaColorB;
                 float4 _DiscHot;
                 float4 _DiscCool;
-                float4 _Air0;
-                float4 _Air1;
-                float4 _Air2;
-                float4 _RingColor;
-                float4 _PlanetMap0_TexelSize;
-                float4 _PlanetMap1_TexelSize;
-                float4 _PlanetMap2_TexelSize;
                 float _StarBrightness;
                 float _NebulaBrightness;
                 float _LensRadius;
@@ -77,22 +54,9 @@ Shader "SpaceGame/Black Hole"
                 float _DiscBrightness;
                 float _DiscSpeed;
                 float _RingGlow;
-                float _RingInner;
-                float _RingIntensity;
-                float _AirStrength;
-                float _ShellScale;
             CBUFFER_END
 
             #include "Sky.hlsl"
-
-            TEXTURE2D(_PlanetMap0);
-            TEXTURE2D(_PlanetMap1);
-            TEXTURE2D(_PlanetMap2);
-            TEXTURE2D(_RingMap);
-
-            // Global, set by BlackHoleLens. World space to a space where the planet is a sphere of radius 1.
-            float4x4 _LensedPlanets[3];
-            float4x4 _LensedRings;
 
             // Global, set by BlackHole.cs. 0 is far away. At 1 the ship is at the horizon and all of the sky is gone.
             float _HoleDepth;
@@ -106,7 +70,10 @@ Shader "SpaceGame/Black Hole"
             Varyings Vert(float4 positionOS : POSITION)
             {
                 Varyings output;
-                output.positionWS = TransformObjectToWorld(positionOS.xyz);
+                // It is far bigger than what the camera can see. So everything is moved along the view rays to where it is
+                // behind all of the planets.
+                float3 ray = TransformObjectToWorld(positionOS.xyz) - _WorldSpaceCameraPos;
+                output.positionWS = _WorldSpaceCameraPos + normalize(ray) * 400000.0;
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 return output;
             }
@@ -157,55 +124,6 @@ Shader "SpaceGame/Black Hole"
                 float strength = heat * heat * shift * detail * _DiscBrightness;
                 strength /= 1.0 + strength * 0.15; // keeps the glow around the bright side in check
                 return float4(color * strength, saturate(edge * (0.35 + detail)));
-            }
-
-            // Adds a planet to what a ray sees, the same way its own materials draw it.
-            void AddPlanet(int index, float3 from, float3 direction, float pixel, float mapWidth, float3 air,
-                inout float nearest, inout float3 color)
-            {
-                float3 start = mul(_LensedPlanets[index], float4(from, 1.0)).xyz;
-                float3 along = mul((float3x3)_LensedPlanets[index], direction);
-                float scale = length(along);
-                if (scale <= 0.0) return; // not set yet, e.g. in edit mode
-                along /= scale;
-
-                float middle = -dot(start, along);
-                float3 closest = start + along * middle;
-                float height = length(closest);
-                if (middle < 0.0 || height > _ShellScale) return;
-
-                if (height < 1.0)
-                {
-                    float reach = middle - sqrt(1.0 - height * height);
-                    float3 normal = start + along * reach;
-                    float3 normalWS = normalize(mul(normal, (float3x3)_LensedPlanets[index]));
-                    float2 uv = float2(1.0 - atan2(normal.z, normal.x) / TWO_PI, acos(clamp(-normal.y, -1.0, 1.0)) / PI);
-                    float level = log2(max(1.0, pixel * reach * mapWidth / TWO_PI));
-                    float3 surface = index == 0 ? SAMPLE_TEXTURE2D_LOD(_PlanetMap0, sampler_LinearRepeat, uv, level).rgb
-                                   : index == 1 ? SAMPLE_TEXTURE2D_LOD(_PlanetMap1, sampler_LinearRepeat, uv, level).rgb
-                                                : SAMPLE_TEXTURE2D_LOD(_PlanetMap2, sampler_LinearRepeat, uv, level).rgb;
-                    color = surface * (_MainLightColor.rgb * saturate(dot(normalWS, _MainLightPosition.xyz)) + unity_AmbientSky.rgb);
-                    nearest = reach / scale;
-                }
-
-                // As in Atmosphere.shader
-                float density = height < 1.0 ? pow(height, 5.0) * 0.55 : (1.0 - smoothstep(1.0, _ShellScale, height)) * 0.55;
-                float3 shell = closest - along * sqrt(_ShellScale * _ShellScale - height * height);
-                float3 shellWS = normalize(mul(shell, (float3x3)_LensedPlanets[index]));
-                float daylight = smoothstep(-0.25, 0.45, dot(shellWS, _MainLightPosition.xyz));
-                color += air * _MainLightColor.rgb * (density * daylight * _AirStrength * 0.4);
-            }
-
-            void AddRings(float3 from, float3 direction, float nearest, inout float3 color)
-            {
-                float3 start = mul(_LensedRings, float4(from, 1.0)).xyz;
-                float3 along = mul((float3x3)_LensedRings, direction);
-                if (abs(along.y) <= 0.0) return;
-                float reach = -start.y / along.y;
-                float across = (length(start.xz + along.xz * reach) - _RingInner) / (1.0 - _RingInner);
-                if (reach < 0.0 || reach > nearest || across < 0.0 || across > 1.0) return;
-                float4 ring = SAMPLE_TEXTURE2D_LOD(_RingMap, sampler_LinearRepeat, float2(across, 0.5), 0.0);
-                color += ring.rgb * (ring.a * _RingIntensity) * _RingColor.rgb;
             }
 
             float4 Frag(Varyings input) : SV_Target
@@ -281,7 +199,6 @@ Shader "SpaceGame/Black Hole"
                 float3 direction = normalize(velocity);
                 float bending = length(direction - straight);
                 float3 directionWS = TransformObjectToWorldDir(direction);
-                float3 from = TransformObjectToWorld(position / _LensRadius);
                 float3 skyDirection = SkyDirection(directionWS);
                 float pixel = max(length(ddx(skyDirection)), length(ddy(skyDirection)));
                 // Next to the shadow the whole sky is squeezed together. One star per pixel would be grainy there.
@@ -289,11 +206,6 @@ Shader "SpaceGame/Black Hole"
                 pixel = min(pixel, 0.004);
 
                 float3 behind = SkyColor(skyDirection, pixel) * squeezed;
-                float nearest = 1e9;
-                AddPlanet(0, from, directionWS, pixel, _PlanetMap0_TexelSize.z, _Air0.rgb, nearest, behind);
-                AddPlanet(1, from, directionWS, pixel, _PlanetMap1_TexelSize.z, _Air1.rgb, nearest, behind);
-                AddPlanet(2, from, directionWS, pixel, _PlanetMap2_TexelSize.z, _Air2.rgb, nearest, behind);
-                AddRings(from, directionWS, nearest, behind);
 
                 // Where light is hardly bent, leave what is already on the screen.
                 float cover = max(smoothstep(0.0005, 0.003, bending), max(1.0 - through, saturate(_HoleDepth * 20.0)));

@@ -3,7 +3,6 @@ Shader "SpaceGame/Starfield"
 {
     Properties
     {
-        _SunDirection("Sun Direction (universe space)", Vector) = (0, 0.5, 1, 0)
         [HDR] _SunColor("Sun Color", Color) = (14, 12.5, 10.5, 1)
         _StarBrightness("Star Brightness", Range(0, 5)) = 1.6
         _NebulaBrightness("Nebula Brightness", Range(0, 2)) = 0.55
@@ -28,7 +27,6 @@ Shader "SpaceGame/Starfield"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                float4 _SunDirection;
                 float4 _SunColor;
                 float4 _NebulaColorA;
                 float4 _NebulaColorB;

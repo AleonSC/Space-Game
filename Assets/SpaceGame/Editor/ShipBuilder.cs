@@ -55,6 +55,8 @@ namespace SpaceGame.EditorTools
         public CockpitDisplay Display { get; private set; }
         public ShipStructure Structure { get; }
         public ChaseView Chase { get; private set; }
+        public WarpDrive Warp { get; }
+        public LandingGear Gear { get; }
 
         public ShipBuilder(AssetLibrary assets, Transform player, CameraRig cameraRig)
         {
@@ -72,6 +74,11 @@ namespace SpaceGame.EditorTools
             Hull = ship.gameObject.AddComponent<ShipHull>();
             Flight = ship.gameObject.AddComponent<ShipFlight>();
             Flight.hull = Hull;
+            Warp = Flight.warp = ship.gameObject.AddComponent<WarpDrive>();
+            Warp.ship = Flight;
+            Gear = Flight.gear = ship.gameObject.AddComponent<LandingGear>();
+            Gear.ship = Flight;
+            Gear.cameraRig = cameraRig;
             Structure = ship.gameObject.AddComponent<ShipStructure>();
         }
 
@@ -87,6 +94,7 @@ namespace SpaceGame.EditorTools
             BuildCockpit();
             Lighting();
             Exterior();
+            BuildLandingGear();
             Door(front.root, "Cockpit Door", new Vector3(0f, 0f, 2.0f), Quaternion.identity);
             Door(rear.root, "Engine Room Door", new Vector3(0f, 0f, -5.0f), Quaternion.identity);
             CabinLightSwitch();
@@ -440,12 +448,103 @@ namespace SpaceGame.EditorTools
             effects.ship = Flight;
             effects.cameraRig = cameraRig;
             effects.spacewalk = player.GetComponent<Spacewalk>();
+            effects.player = player.GetComponent<PlayerController>();
             effects.exhausts = exhausts.ToArray();
             effects.nozzles = MeshObject(rear.root, "Engine Nozzles", nozzles);
             effects.engineLoop = Sound(ship, "Audio/engine_loop.wav", 0.1f, 0f);
             effects.engineLoop.loop = true;
             effects.engineLoop.playOnAwake = true;
             effects.impactSound = Sound(ship, "Audio/impact.wav", 1f, 0f);
+
+            var tube = new MeshBuilder();
+            tube.Cylinder(assets.warp, Vector3.back * 300f, Vector3.forward * 300f, 26f, 26f, 64, false);
+            effects.streaks = MeshObject(ship, "Warp Streaks", tube);
+            effects.streaks.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            effects.streaks.gameObject.SetActive(false);
+        }
+
+        // ---------------------------------------------------------------- Landing
+
+        void BuildLandingGear()
+        {
+            var sleeve = new MeshBuilder();
+            sleeve.Cylinder(assets.hullDark, Vector3.zero, Vector3.down, 0.17f, 0.15f, 16);
+            var strut = new MeshBuilder();
+            strut.Cylinder(assets.trim, Vector3.zero, Vector3.down, 0.09f, 0.09f, 16);
+            var foot = new MeshBuilder();
+            foot.Cylinder(assets.hullDark, new Vector3(0f, 0.16f, 0f), new Vector3(0f, 0.02f, 0f), 0.22f, 0.5f, 20);
+            foot.Cylinder(assets.hullDark, new Vector3(0f, 0.02f, 0f), new Vector3(0f, -0.2f, 0f), 0.5f, 0.5f, 20);
+            foot.Torus(assets.hullAccent, new Vector3(0f, 0.02f, 0f), Vector3.up, 0.5f, 0.03f, 24, 6);
+            Mesh sleeveMesh = assets.Store(sleeve.ToMesh("Leg Sleeve")), strutMesh = assets.Store(strut.ToMesh("Leg Strut")), footMesh = assets.Store(foot.ToMesh("Foot"));
+
+            var legs = new List<LandingLeg>();
+            foreach (Vector3 place in new[] { new Vector3(0f, -0.2f, 3.1f), new Vector3(-3.9f, -0.05f, -6.6f), new Vector3(3.9f, -0.05f, -6.6f) })
+            {
+                Transform holder = Child(place.z > 0f ? front.root : rear.root, "Leg");
+                holder.localPosition = place;
+                var leg = holder.gameObject.AddComponent<LandingLeg>();
+                leg.sleeve = Draw(holder, "Sleeve", sleeveMesh, sleeve.Materials).transform;
+                leg.strut = Draw(holder, "Strut", strutMesh, strut.Materials).transform;
+                leg.foot = Draw(holder, "Foot", footMesh, foot.Materials).transform;
+                leg.Show(0f, 0f);
+                legs.Add(leg);
+            }
+            Gear.legs = legs.ToArray();
+
+            Gear.lamps = new[]
+            {
+                Lamp(front.root, new Vector3(0f, -0.55f, 4.2f), new Vector3(0f, -0.7f, 1f), 100f),
+                Lamp(front.root, new Vector3(-3.75f, 2.35f, DoorCenter), new Vector3(-0.8f, -1f, 0f), 110f), // over the hatch
+                Lamp(rear.root, new Vector3(0f, -0.8f, -5f), new Vector3(0f, -1f, -0.3f), 130f)
+            };
+            Gear.servo = Sound(ship, "Audio/door.wav", 0.5f, 0f);
+            Gear.servo.pitch = 0.45f;
+            Gear.touchdown = Sound(ship, "Audio/impact.wav", 0.35f, 0f);
+            Gear.touchdown.pitch = 0.7f;
+        }
+
+        static Light Lamp(Transform parent, Vector3 position, Vector3 direction, float angle)
+        {
+            Light lamp = PointLight(parent, "Landing Lamp", position, new Color(1f, 0.96f, 0.88f), 9f, 45f);
+            lamp.type = LightType.Spot;
+            lamp.spotAngle = angle;
+            lamp.innerSpotAngle = angle * 0.5f;
+            lamp.transform.localRotation = Quaternion.LookRotation(direction);
+            return lamp;
+        }
+
+        /// <summary>From the hatch down to the ground.</summary>
+        Ramp BuildRamp()
+        {
+            const float width = 1.25f, slope = 28f;
+            const int count = 13;
+            Transform holder = Child(front.root, "Ramp");
+            holder.localPosition = new Vector3(HatchFace + 0.03f, -0.01f, DoorCenter);
+            holder.localRotation = Quaternion.LookRotation(Quaternion.Euler(0f, 0f, slope) * Vector3.left);
+
+            var ramp = holder.gameObject.AddComponent<Ramp>();
+            ramp.sections = new Transform[count];
+            for (int i = 0; i < count; i++)
+            {
+                // Each a little smaller than the one before, so that they fit into each other
+                float half = width * 0.5f - i * 0.008f, top = -i * 0.006f;
+                var mesh = new MeshBuilder();
+                mesh.Box(assets.trim, new Vector3(0f, top - 0.04f, 0.5f), new Vector3(half * 2f, 0.07f, 1f), 0.01f);
+                for (int j = 0; j < 3; j++)
+                    mesh.Box(assets.hullDark, new Vector3(0f, top - 0.002f, 0.18f + j * 0.33f), new Vector3(half * 1.8f, 0.012f, 0.05f), 0.004f);
+                foreach (float side in new[] { -1f, 1f })
+                    mesh.Box(assets.hullAccent, new Vector3(side * half, top, 0.5f), new Vector3(0.05f, 0.1f, 1f), 0.01f);
+                ramp.sections[i] = Child(holder, "Section");
+                MeshObject(ramp.sections[i], null, mesh);
+                ramp.sections[i].gameObject.SetActive(false);
+            }
+            ramp.walkway = Child(holder, "Walkway").gameObject.AddComponent<BoxCollider>();
+            ramp.walkway.center = new Vector3(0f, -0.05f, 0f);
+            ramp.walkway.size = new Vector3(width, 0.1f, 0f);
+            ramp.walkway.enabled = false;
+            ramp.servo = Sound(holder, "Audio/door.wav", 0.6f, 1f);
+            ramp.servo.pitch = 0.6f;
+            return ramp;
         }
 
         Renderer Exhaust(Vector3 position, float radius, float length)

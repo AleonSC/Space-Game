@@ -4,26 +4,32 @@ using UnityEngine.Rendering;
 
 namespace SpaceGame.EditorTools
 {
-    /// <summary>Builds everything outside the ship. Distances are in metres from the starting point.</summary>
+    /// <summary>
+    /// Builds everything outside the ship: the black hole, the sun that orbits it, the planets that orbit the sun,
+    /// and the station and the asteroids next to one of them. All lengths are in metres.
+    /// </summary>
     public sealed class SpaceBuilder
     {
-        const float AirThickness = 1.06f;
-        const float RingInnerRadius = 0.55f;
+        const float LensRadius = 15f; // in radii of the black hole
+        const float AirTop = 8f;      // in air heights, the same as in Air.hlsl
 
-        static readonly Vector3 SunDirection = new Vector3(-0.8f, 0.42f, -0.32f).normalized;
-        static readonly Vector3 PlanetPosition = new Vector3(3600f, -900f, 7600f);
-        static readonly Vector3 MoonPosition = new Vector3(-3300f, 700f, 5200f);
-        static readonly Vector3 GiantPosition = new Vector3(-19000f, 5200f, 26000f);
-        static readonly Vector3 HolePosition = new Vector3(14900f, 18200f, 71200f);
+        // Directions from the place where the ship starts
+        static readonly Vector3 ToSun = new Vector3(-0.8f, 0.42f, -0.32f).normalized;
+        static readonly Vector3 ToHole = new Vector3(14900f, 18200f, 71200f).normalized;
+        static readonly Vector3 ToThalassa = new Vector3(3600f, -900f, 7600f).normalized;
+
         static readonly Vector3 StationPosition = new Vector3(420f, 30f, 1100f);
         static readonly Vector3 FieldPosition = new Vector3(-700f, 60f, 2600f);
 
         readonly AssetLibrary assets;
         readonly System.Random random = new System.Random(7);
+        readonly List<CelestialBody> bodies = new List<CelestialBody>();
+        readonly List<Planet> planets = new List<Planet>();
         readonly List<Beacon> beacons = new List<Beacon>();
         readonly Mesh sphere;
 
         public Transform Root { get; }
+        public SolarSystem Space { get; }
         public Light Sun { get; private set; }
         public Ufo Ufo { get; private set; }
         public BlackHole Hole { get; private set; }
@@ -33,103 +39,152 @@ namespace SpaceGame.EditorTools
         public SpaceBuilder(AssetLibrary assets)
         {
             this.assets = assets;
-            Root = new GameObject("Universe", typeof(Universe)).transform;
-            sphere = assets.Store(SpaceMeshes.Sphere("Planet Sphere", 128, 64));
+            Root = new GameObject("Universe").transform;
+            Space = Root.gameObject.AddComponent<SolarSystem>();
+            sphere = assets.Store(SpaceMeshes.Sphere("Planet Sphere", 256, 128));
         }
 
         public void Build()
         {
-            BuildSun();
-            Transform thalassa = BuildPlanet("Thalassa", PlanetPosition, 1800f, assets.planet, assets.planetAir, 0.12f);
-            Transform cinder = BuildPlanet("Cinder", MoonPosition, 380f, assets.moon, null, 0.2f);
-            Transform goliath = BuildPlanet("Goliath", GiantPosition, 6500f, assets.gasGiant, assets.giantAir, 0.15f);
-            Transform rings = BuildRings();
-            BuildBlackHole(new[] { thalassa, cinder, goliath }, rings);
+            BuildSunlight();
+            CelestialBody hole = BuildBlackHole();
+            CelestialBody sun = BuildSun(hole);
+
+            Planet cinder = BuildPlanet("Cinder", sun, 30000f, 8000000f, 40f, new Vector3(-0.35f, 0.1f, 0.94f), PlanetKind.Craters, 11);
+            cinder.gravity = 2.4f;
+
+            Planet thalassa = BuildPlanet("Thalassa", sun, 60000f, 16000000f, 60f, -ToSun, PlanetKind.Ocean, 4);
+            thalassa.gravity = 9.2f;
+            thalassa.clouds = 0.42f;
+            thalassa.cloudHeight = 2700f;
+            BuildAir(thalassa, 1500f, new Vector3(0.05f, 0.12f, 0.29f), 0.045f);
+
+            Planet goliath = BuildPlanet("Goliath", sun, 110000f, 35000000f, 120f, new Vector3(-0.25f, 0.12f, 0.96f), PlanetKind.Desert, 23);
+            goliath.gravity = 12.5f;
+            goliath.clouds = 0.22f;
+            goliath.cloudHeight = 4800f;
+            BuildAir(goliath, 2300f, new Vector3(0.17f, 0.115f, 0.07f), 0.09f);
+            BuildRings(goliath);
+
+            CelestialBody site = BuildSite(thalassa);
             BuildTesseract();
-            BuildStation();
-            BuildAsteroids();
             BuildUfo();
 
-            Beacon("Beacon Alpha", StationPosition + new Vector3(-150f, 40f, -60f));
-            Beacon("Beacon Bravo", FieldPosition + new Vector3(180f, 20f, -120f));
-            Beacon("Beacon Charlie", FieldPosition + new Vector3(-420f, 130f, 380f));
-            Beacon("Beacon Delta", MoonPosition + new Vector3(330f, 160f, -400f));
-            Beacon("Beacon Echo", PlanetPosition + new Vector3(-1300f, 900f, -1700f));
+            Beacon("Beacon Alpha", site.transform, StationPosition + new Vector3(-150f, 40f, -60f)).warpStop = 950f;
+            Beacon("Beacon Bravo", site.transform, FieldPosition + new Vector3(180f, 20f, -120f)).warpStop = 950f;
+            // Where the sun is up and still rising. The first one can be seen from the start.
+            GroundBeacon("Beacon Charlie", thalassa, -ToThalassa * 0.9f + ToSun);
+            GroundBeacon("Beacon Delta", cinder, MorningSide(cinder, 40f));
+            GroundBeacon("Beacon Echo", goliath, MorningSide(goliath, 25f));
+
+            Space.bodies = bodies.ToArray();
+            Space.planets = planets.ToArray();
+            Space.sun = sun;
+            Space.sunLight = Sun;
+            Space.blackHole = Hole;
+            Space.tesseract = Tesseract;
+            Space.home = site;
         }
 
-        void BuildSun()
+        // ---------------------------------------------------------------- Sun and planets
+
+        void BuildSunlight()
         {
-            Transform holder = ShipBuilder.Child(Root, "Sun");
-            holder.localRotation = Quaternion.LookRotation(-SunDirection);
+            Transform holder = ShipBuilder.Child(Root, "Sunlight");
             Sun = holder.gameObject.AddComponent<Light>();
             Sun.type = LightType.Directional;
             Sun.color = new Color(1f, 0.95f, 0.87f);
             Sun.intensity = 2f;
             Sun.shadows = LightShadows.Soft;
-            assets.sky.SetVector("_SunDirection", SunDirection);
         }
 
-        /// <returns>The solid part.</returns>
-        Transform BuildPlanet(string name, Vector3 position, float radius, Material surface, Material air, float spin)
+        CelestialBody Body(string name, CelestialBody parent, float radius, Vector3 direction, float distance, float minutes)
         {
-            Transform planet = ShipBuilder.Child(Root, name);
-            planet.localPosition = position;
-
-            Transform ground = Ball(planet, "Surface", radius, surface);
-            ground.localRotation = Quaternion.Euler(12f, 40f, 18f);
-            ground.gameObject.AddComponent<Spin>().degreesPerSecond = new Vector3(0f, spin, 0f);
-
-            float edge = radius;
-            if (air != null)
-            {
-                edge = radius * AirThickness;
-                Transform shell = Ball(planet, "Atmosphere", edge, air);
-                shell.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-                air.SetFloat("_ShellScale", AirThickness);
-            }
-
-            Obstacle(planet, edge);
-            Nav(planet, name, edge);
-            return ground;
+            var body = ShipBuilder.Child(Root, name).gameObject.AddComponent<CelestialBody>();
+            body.parent = parent;
+            body.radius = radius;
+            body.direction = direction.normalized;
+            body.distance = distance;
+            body.orbitMinutes = minutes;
+            // All orbits lie about flat, but go through the place where the body is now
+            body.axis = (Vector3.up - body.direction * Vector3.Dot(Vector3.up, body.direction)).normalized;
+            bodies.Add(body);
+            return body;
         }
 
-        Transform Ball(Transform parent, string name, float radius, Material material)
+        /// <summary>The sun itself is part of the sky.</summary>
+        CelestialBody BuildSun(CelestialBody hole)
+        {
+            CelestialBody sun = Body("Sun", hole, 600000f, -ToHole, 400000000f, 360f);
+            sun.holdsFrom = 100000000f;
+            sun.holdsUntil = 180000000f;
+            Nav(sun.transform, "The sun", sun.radius);
+            return sun;
+        }
+
+        Planet BuildPlanet(string name, CelestialBody sun, float radius, float distance, float minutes, Vector3 direction, PlanetKind kind, int seed)
+        {
+            CelestialBody body = Body(name, sun, radius, direction, distance, minutes);
+            body.holdsFrom = radius * 8f;
+            body.holdsUntil = radius * 40f;
+            var planet = body.gameObject.AddComponent<Planet>();
+            planet.kind = kind;
+            planet.seed = seed;
+            planet.ball = Ball(body.transform, "Surface", radius, AssetLibrary.Planet(name, false));
+            planet.groundMaterial = AssetLibrary.Planet(name, true);
+            Nav(body.transform, name, radius);
+            planets.Add(planet);
+            return planet;
+        }
+
+        void BuildAir(Planet planet, float height, Vector3 depth, float dust)
+        {
+            planet.airHeight = height;
+            planet.airDepth = depth;
+            planet.airDust = dust;
+            planet.air = Ball(planet.transform, "Air", planet.Body.radius + height * AirTop, AssetLibrary.Air(planet.name));
+        }
+
+        Renderer Ball(Transform parent, string name, float radius, Material material)
         {
             Transform ball = ShipBuilder.Child(parent, name);
             ball.localScale = Vector3.one * radius;
-            Render(ball, sphere, material);
-            return ball;
+            Renderer renderer = Render(ball, sphere, material);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return renderer;
         }
 
-        Transform BuildRings()
+        void BuildRings(Planet planet)
         {
-            Transform rings = ShipBuilder.Child(Root, "Goliath Rings");
-            rings.localPosition = GiantPosition;
+            Transform rings = ShipBuilder.Child(planet.transform, "Rings");
             rings.localRotation = Quaternion.Euler(17f, 0f, -21f);
-            rings.localScale = Vector3.one * 15500f;
-            Render(rings, assets.Store(SpaceMeshes.Ring("Rings", RingInnerRadius)), assets.rings).shadowCastingMode = ShadowCastingMode.Off;
-            return rings;
+            rings.localScale = Vector3.one * (planet.Body.radius * 2.4f);
+            Render(rings, assets.Store(SpaceMeshes.Ring("Rings", 0.55f, 256)), assets.rings).shadowCastingMode = ShadowCastingMode.Off;
         }
 
-        /// <param name="planets">In the order of the maps in the black hole's material.</param>
-        void BuildBlackHole(Transform[] planets, Transform rings)
+        CelestialBody BuildBlackHole()
         {
-            const float lensRadius = 15f; // in horizon radii
-            Transform holder = ShipBuilder.Child(Root, "Black Hole");
-            holder.localPosition = HolePosition;
-            holder.localRotation = Quaternion.Euler(-24f, 12f, 17f);
-            Hole = holder.gameObject.AddComponent<BlackHole>();
-            Nav(holder, "Black Hole", Hole.noReturn);
+            CelestialBody body = Body("Black Hole", null, 0f, Vector3.forward, 0f, 0f);
+            body.transform.localRotation = Quaternion.Euler(-24f, 12f, 17f);
+            Hole = body.gameObject.AddComponent<BlackHole>();
+            body.radius = Hole.horizon;
+            body.holdsFrom = body.holdsUntil = 10000000000f; // everywhere
+            Nav(body.transform, "Black Hole", Hole.noReturn);
 
-            Transform lens = Ball(holder, "Lens", Hole.horizon * lensRadius, assets.blackHole);
-            lens.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-            assets.blackHole.SetFloat("_LensRadius", lensRadius);
-            assets.blackHole.SetFloat("_ShellScale", AirThickness);
-            assets.blackHole.SetFloat("_RingInner", RingInnerRadius);
-            assets.blackHole.SetVector("_SunDirection", SunDirection);
-            var view = lens.gameObject.AddComponent<BlackHoleLens>();
-            view.planets = planets;
-            view.rings = rings;
+            Ball(body.transform, "Lens", Hole.horizon * LensRadius, assets.blackHole);
+            assets.blackHole.SetFloat("_LensRadius", LensRadius);
+            return body;
+        }
+
+        /// <summary>The station and the asteroids, close to where the ship starts.</summary>
+        CelestialBody BuildSite(Planet planet)
+        {
+            CelestialBody site = Body("Halcyon", planet.Body, 0f, -ToThalassa, planet.Body.radius * 3.2f, 0f);
+            site.holdsFrom = 150000f;
+            site.holdsUntil = 300000f;
+            site.detailDistance = 80000f;
+            site.details = new[] { BuildStation(site.transform), BuildAsteroids(site.transform) };
+            return site;
         }
 
         void BuildTesseract()
@@ -143,20 +198,20 @@ namespace SpaceGame.EditorTools
             Tesseract.wayOut = light.GetComponent<NavPoint>();
 
             // Not under the universe, because it stays around the ship
-            Transform view = Ball(null, "Tesseract View", 1000f, assets.tesseract);
-            view.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            Renderer view = Ball(null, "Tesseract View", 1000f, assets.tesseract);
             view.gameObject.SetActive(false);
             Tesseract.view = view.gameObject;
         }
 
-        void BuildAsteroids()
+        /// <returns>What can be left out when the ship is far away.</returns>
+        GameObject BuildAsteroids(Transform site)
         {
             var meshes = new Mesh[6];
             for (int i = 0; i < meshes.Length; i++) meshes[i] = assets.Store(SpaceMeshes.Asteroid($"Asteroid {i + 1}", i + 1));
 
-            Transform field = ShipBuilder.Child(Root, "Asteroid Field");
+            Transform field = ShipBuilder.Child(site, "Asteroid Field"), rocks = ShipBuilder.Child(field, "Asteroids");
             field.localPosition = FieldPosition;
-            Nav(field, "Asteroid Field", 0f);
+            Nav(field, "Asteroid Field", 0f).warpStop = 2200f;
 
             for (int i = 0; i < 240; i++)
             {
@@ -165,7 +220,7 @@ namespace SpaceGame.EditorTools
                 // Mostly small rocks with a few giants
                 float radius = Mathf.Lerp(4f, 62f, Mathf.Pow((float)random.NextDouble(), 4f));
 
-                Transform rock = ShipBuilder.Child(field, "Asteroid");
+                Transform rock = ShipBuilder.Child(rocks, "Asteroid");
                 rock.localPosition = position;
                 rock.localRotation = Quaternion.LookRotation(SpaceMeshes.RandomDirection(random));
                 rock.localScale = Vector3.one * radius;
@@ -174,15 +229,17 @@ namespace SpaceGame.EditorTools
                 rock.gameObject.AddComponent<Spin>().degreesPerSecond =
                     SpaceMeshes.RandomDirection(random) * SpaceMeshes.Range(random, 0.5f, 6f);
             }
+            return rocks.gameObject;
         }
 
-        void BuildStation()
+        /// <returns>What can be left out when the ship is far away.</returns>
+        GameObject BuildStation(Transform site)
         {
             const float ringRadius = 70f, tube = 7f;
-            Transform station = ShipBuilder.Child(Root, "Halcyon Station");
+            Transform station = ShipBuilder.Child(site, "Halcyon Station"), parts = ShipBuilder.Child(station, "Parts");
             station.localPosition = StationPosition;
             station.localRotation = Quaternion.Euler(22f, 35f, 0f);
-            Nav(station, "Halcyon Station", 20f);
+            Nav(station, "Halcyon Station", 20f).warpStop = 1600f;
 
             var mesh = new MeshBuilder();
             mesh.Torus(assets.hull, Vector3.zero, Vector3.up, ringRadius, tube, 72, 16);
@@ -198,12 +255,12 @@ namespace SpaceGame.EditorTools
                 Quaternion turn = Quaternion.Euler(0f, i * 90f, 0f);
                 mesh.Cylinder(assets.hullDark, turn * new Vector3(10f, 0f, 0f), turn * new Vector3(ringRadius, 0f, 0f), 2.4f, 2.4f, 16, false);
             }
-            Transform body = ShipBuilder.Child(station, "Body");
+            Transform body = ShipBuilder.Child(parts, "Body");
             Render(body, assets.Store(mesh.ToMesh("Station")), mesh.Materials);
             body.gameObject.AddComponent<Spin>().degreesPerSecond = new Vector3(0f, 1.5f, 0f);
 
             // Obstacles stay still; the ring looks the same from every angle as it turns.
-            Transform obstacles = ShipBuilder.Child(station, "Obstacles");
+            Transform obstacles = ShipBuilder.Child(parts, "Obstacles");
             for (int i = 0; i < 36; i++)
             {
                 Transform point = ShipBuilder.Child(obstacles, "Ring");
@@ -216,6 +273,7 @@ namespace SpaceGame.EditorTools
                 point.localPosition = new Vector3(0f, i * 10f, 0f);
                 Obstacle(point, 11f);
             }
+            return parts.gameObject;
         }
 
         void BuildUfo()
@@ -254,9 +312,11 @@ namespace SpaceGame.EditorTools
             Ufo.body = body.gameObject;
         }
 
-        void Beacon(string label, Vector3 position)
+        // ---------------------------------------------------------------- Beacons
+
+        NavPoint Beacon(string label, Transform parent, Vector3 position)
         {
-            Transform holder = ShipBuilder.Child(Root, label);
+            Transform holder = ShipBuilder.Child(parent, label);
             holder.localPosition = position;
             var mesh = new MeshBuilder();
             mesh.Cylinder(assets.hullDark, Vector3.up * -3f, Vector3.up * 3f, 0.5f, 0.5f, 12);
@@ -266,9 +326,53 @@ namespace SpaceGame.EditorTools
                 mesh.Cylinder(assets.trim, Vector3.zero, Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(2.6f, 0f, 0f), 0.1f, 0.1f, 8, false);
             Render(holder, assets.Store(mesh.ToMesh(label)), mesh.Materials);
             holder.gameObject.AddComponent<Spin>().degreesPerSecond = new Vector3(0f, 40f, 0f);
-            Nav(holder, label, 0f);
+            NavPoint nav = Nav(holder, label, 0f);
             beacons.Add(holder.gameObject.AddComponent<Beacon>());
+            return nav;
         }
+
+        /// <summary>A beacon on the closest dry and flat ground, with a beam of light to find it by.</summary>
+        void GroundBeacon(string label, Planet planet, Vector3 direction)
+        {
+            Vector3d place = FlatPlace(planet, direction.normalized);
+            var up = (Vector3)place.normalized;
+            NavPoint nav = Beacon(label, planet.transform, (Vector3)(place + (Vector3d)up * 2.8));
+            nav.transform.localRotation = Quaternion.FromToRotation(Vector3.up, up);
+            nav.warpHeight = 3600f;
+            nav.warpStop = 3900f;
+
+            var beam = new MeshBuilder();
+            beam.Cylinder(assets.beaconBeam, Vector3.up * 3f, Vector3.up * 503f, 0.6f, 0.6f, 16, false);
+            Render(ShipBuilder.Child(nav.transform, "Beam"), assets.Store(beam.ToMesh(label + " Beam")), beam.Materials).shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        static Vector3d FlatPlace(Planet planet, Vector3 direction)
+        {
+            Quaternion level = Quaternion.LookRotation(Vector3.Cross(direction, Vector3.up), direction);
+            for (int i = 0; i < 20000; i++)
+            {
+                float angle = i * 2.39996f, distance = 150f * Mathf.Sqrt(i);
+                Vector3 aside = level * new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
+                Vector3d place = ((Vector3d)direction * planet.Body.radius + aside).normalized;
+                float lowest = float.MaxValue, highest = float.MinValue;
+                for (int j = 0; j < 9; j++)
+                {
+                    Vector3 near = level * (Quaternion.Euler(0f, j * 45f, 0f) * new Vector3(0f, 0f, j == 8 ? 0f : 30f));
+                    float height = planet.Shape.Height((place * planet.Body.radius + near).normalized, 1.0);
+                    lowest = Mathf.Min(lowest, height);
+                    highest = Mathf.Max(highest, height);
+                }
+                if (highest - lowest > 3f || planet.Shape.HasSea && lowest < 8f) continue;
+                return place * planet.Surface(place, out _);
+            }
+            throw new System.InvalidOperationException($"No flat ground on {planet.name}");
+        }
+
+        /// <summary>Where the sun will be highest after the planet has gone this far around it (degrees).</summary>
+        static Vector3 MorningSide(Planet planet, float degrees) =>
+            Quaternion.AngleAxis(degrees, planet.Body.axis) * -planet.Body.direction;
+
+        // ---------------------------------------------------------------- Helpers
 
         static Renderer Render(Transform target, Mesh mesh, params Material[] materials)
         {
@@ -281,11 +385,12 @@ namespace SpaceGame.EditorTools
         static void Obstacle(Transform target, float radius) =>
             target.gameObject.AddComponent<SpaceObstacle>().radius = radius;
 
-        static void Nav(Transform target, string label, float surfaceRadius)
+        static NavPoint Nav(Transform target, string label, float surfaceRadius)
         {
             var nav = target.gameObject.AddComponent<NavPoint>();
             nav.label = label;
             nav.surfaceRadius = surfaceRadius;
+            return nav;
         }
     }
 }

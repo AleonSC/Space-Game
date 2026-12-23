@@ -633,7 +633,7 @@ namespace SpaceGame.EditorTools
             ball.localRotation = Quaternion.Euler(0f, 0f, 23f);
             ball.localScale = Vector3.one * 0.245f;
             ball.gameObject.AddComponent<MeshFilter>().sharedMesh = assets.Store(SpaceMeshes.Sphere("Globe", 48, 24));
-            ball.gameObject.AddComponent<MeshRenderer>().sharedMaterial = assets.planet;
+            ball.gameObject.AddComponent<MeshRenderer>().sharedMaterial = assets.globe;
         }
 
         void ModelSaucer()

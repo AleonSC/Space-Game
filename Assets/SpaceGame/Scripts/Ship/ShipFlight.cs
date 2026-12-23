@@ -21,15 +21,21 @@ namespace SpaceGame
     /// <summary>
     /// Flight model. The ship object itself stays at the world origin and the universe moves around it.
     /// That keeps walking around inside simple (gravity is always -Y) and avoids floating-point jitter,
-    /// however far or fast you fly.
+    /// however far or fast you fly. Positions are in universe space, see <see cref="SolarSystem"/>.
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public class ShipFlight : MonoBehaviour
     {
         static readonly int SkyRotation = Shader.PropertyToID("_SkyRotation");
 
+        /// <summary>Universe space gets a new origin when the ship is this far from the old one (m).</summary>
+        const float StaysWithin = 1000f;
+
         public Transform universe;
+        public SolarSystem space;
         public ShipHull hull;
+        public WarpDrive warp;
+        public LandingGear gear;
         public BlackHole blackHole;
         public Tesseract tesseract;
 
@@ -71,18 +77,19 @@ namespace SpaceGame
 
         public float Speed => Velocity.magnitude;
         /// <summary>Not moving, or just drifting along inside the tesseract.</summary>
-        public bool AtRest => (Velocity - drift).magnitude < 0.5f && Mathf.Abs(Throttle) < 0.01f;
+        public bool AtRest => gear.Landed || !gear.Active && (Velocity - drift).magnitude < 0.5f && Mathf.Abs(Throttle) < 0.01f;
         /// <summary>How fast the black hole draws the ship in, in m/s.</summary>
         public float Pull { get; private set; }
         /// <summary>In orbit around the black hole, for good.</summary>
-        public bool Caught => blackHole != null && blackHole.Caught;
-        public bool EnginesOnline => hull == null || !hull.Disabled;
+        public bool Caught => blackHole.Caught;
+        public bool EnginesOnline => !hull.Disabled;
         /// <summary>How much longer, and wider to each side, the ship is because of added rooms.</summary>
         public float AddedLength { get; private set; }
         public float AddedWidth { get; private set; }
 
         HullSpan[] spans;
-        Vector3 drift;
+        Vector3 flow;  // how fast space itself moves here
+        Vector3 drift; // the same, but only inside the tesseract
 
         void Awake()
         {
@@ -96,6 +103,7 @@ namespace SpaceGame
             this.spans = spans;
             AddedWidth = addedWidth;
             AddedLength = addedLength;
+            if (gear.Landed) gear.Settle();
         }
 
         void Update()
@@ -106,19 +114,22 @@ namespace SpaceGame
 
         public void ChangeThrottle(float delta)
         {
-            if (EnginesOnline) Throttle = Mathf.Clamp(Throttle + delta, -0.25f, 1f);
+            if (EnginesOnline && !gear.Active) Throttle = Mathf.Clamp(Throttle + delta, -0.25f, 1f);
         }
 
         public void AllStop() => Throttle = 0f;
 
-        /// <summary>Puts the ship in another place, the right way up and with the engines idle.</summary>
+        /// <summary>Puts the ship in another place, the right way up and drifting along with the engines idle.</summary>
         public void Restart(Vector3 position, Vector3 velocity)
         {
             Position = position;
             Velocity = velocity;
-            AngularVelocity = drift = Vector3.zero;
+            flow = drift = velocity;
+            AngularVelocity = Vector3.zero;
             Rotation = Quaternion.identity;
             Throttle = Pull = 0f;
+            warp.Stop();
+            if (!tesseract.Inside) space.Place(Position);
             ApplyPose();
         }
 
@@ -126,17 +137,47 @@ namespace SpaceGame
         public void Step(float dt)
         {
             if (dt <= 0f) return;
+            bool inside = tesseract.Inside; // out there, nothing moves
+            if (!inside) space.Advance(dt, Position);
             if (!EnginesOnline)
             {
                 controls = default;
                 Throttle = 0f;
             }
 
-            Boosting = controls.boost && EnginesOnline;
-            Turn(dt);
-            if (Caught) Orbit(dt);
-            else Fly(dt);
-            Collide();
+            Boosting = controls.boost && EnginesOnline && !gear.Active;
+            if (gear.Active)
+            {
+                Land(dt);
+            }
+            else
+            {
+                Turn(dt);
+                if (Caught) Orbit(dt);
+                else Fly(dt, inside);
+                Collide();
+                if (!inside) HitGround();
+            }
+
+            if (inside) return;
+            if (Position.sqrMagnitude > StaysWithin * StaysWithin)
+            {
+                space.Shift(Position);
+                Position = Vector3.zero;
+            }
+            space.Place(Position);
+        }
+
+        void Land(float dt)
+        {
+            Vector3 position = Position, velocity = Velocity;
+            Quaternion rotation = Rotation;
+            gear.Fly(ref position, ref velocity, ref rotation, dt);
+            Position = position;
+            Velocity = velocity;
+            Rotation = rotation;
+            AngularVelocity = Vector3.zero;
+            Throttle = 0f;
         }
 
         void Turn(float dt)
@@ -144,6 +185,7 @@ namespace SpaceGame
             var wanted = new Vector3(-controls.pitch * pitchRate, controls.yaw * yawRate, -controls.roll * rollRate);
             AngularVelocity = Vector3.Lerp(AngularVelocity, wanted, 1f - Mathf.Exp(-turnResponse * dt));
             Rotation = (Rotation * Quaternion.Euler(AngularVelocity * dt)).normalized;
+            if (warp.Engaged) Rotation = warp.Aim(Rotation, dt);
         }
 
         void Orbit(float dt)
@@ -156,22 +198,27 @@ namespace SpaceGame
             Rotation = rotation;
         }
 
-        void Fly(float dt)
+        void Fly(float dt, bool inside)
         {
-            bool inside = tesseract != null && tesseract.Inside;
-            Vector3 flow = inside ? tesseract.Flow(Position) : blackHole != null ? blackHole.Flow(Position) : Vector3.zero;
+            Vector3 own = Velocity - flow; // the speed the engines have given the ship
+            flow = inside ? tesseract.Flow(Position) : blackHole.Flow(Position);
             float power = inside ? tesseract.enginePower : 1f;
             drift = inside ? flow : Vector3.zero;
             Pull = inside ? 0f : flow.magnitude;
 
-            // Flight assist: thrusters steer the velocity towards where the ship points.
-            float forward = Boosting ? boostSpeed : Throttle * cruiseSpeed;
-            var wanted = new Vector3(controls.strafe.x * strafeSpeed, controls.strafe.y * strafeSpeed, forward);
-            bool fast = Boosting || Speed > cruiseSpeed * 1.05f;
-            float thrust = fast ? boostAcceleration : acceleration;
-            Velocity = Vector3.MoveTowards(Velocity, flow + Rotation * wanted * power, thrust * dt);
+            if (!warp.Fly(ref own, dt))
+            {
+                // Flight assist: thrusters steer the velocity towards where the ship points.
+                float forward = Boosting ? boostSpeed : Throttle * cruiseSpeed;
+                var wanted = new Vector3(controls.strafe.x * strafeSpeed, controls.strafe.y * strafeSpeed, forward);
+                bool fast = Boosting || own.magnitude > cruiseSpeed * 1.05f;
+                own = Vector3.MoveTowards(own, Rotation * wanted * power, (fast ? boostAcceleration : acceleration) * dt);
+            }
+            Velocity = flow + own;
             Position += Velocity * dt;
-            if (blackHole != null && !inside) blackHole.Catch(Position, Velocity);
+            if (inside) return;
+            blackHole.Catch(Position, Velocity);
+            if (Caught) warp.Stop();
         }
 
         void Collide()
@@ -186,15 +233,34 @@ namespace SpaceGame
                 Vector3 normal = away.sqrMagnitude > 0.0001f ? away.normalized : -(Rotation * Vector3.forward);
                 Position -= normal * gap;
 
-                float closing = -Vector3.Dot(Velocity, normal);
-                if (closing <= 0f) continue;
-                Velocity += normal * (closing * (1f + bounce));
-
-                if (closing < 4f) continue; // a gentle nudge
-                Throttle = 0f;
-                if (hull != null) hull.TakeImpact(closing);
-                Impact?.Invoke(closing);
+                Bounce(normal);
             }
+        }
+
+        void HitGround()
+        {
+            if (space.Altitude(Position) > 60f + AddedLength + AddedWidth) return;
+            foreach (HullSpan span in spans)
+                for (int i = 0; i <= 2; i++)
+                {
+                    Vector3 point = Position + Rotation * new Vector3(span.x, 1f, Mathf.Lerp(span.tail, span.nose, i * 0.5f));
+                    float gap = space.Altitude(point) - hullRadius;
+                    if (gap >= 0f) continue;
+                    Position -= space.Up(point) * gap;
+                    Bounce(space.GroundNormal(point));
+                }
+        }
+
+        void Bounce(Vector3 normal)
+        {
+            float closing = -Vector3.Dot(Velocity, normal);
+            if (closing <= 0f) return;
+            Velocity += normal * (closing * (1f + bounce));
+
+            if (closing < 4f) return; // a gentle nudge
+            Throttle = 0f;
+            hull.TakeImpact(closing);
+            Impact?.Invoke(closing);
         }
 
         /// <summary>The distance between the hull and an obstacle. <paramref name="away"/> points from it to the closest part of the hull.</summary>

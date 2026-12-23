@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SpaceGame
 {
-    /// <summary>Sit down to fly, stand up to walk around. The ship keeps its throttle setting when you leave.</summary>
+    /// <summary>Sit down to fly, stand up to walk around. The ship keeps its throttle setting when you leave, or stays in warp.</summary>
     public class PilotSeat : Interactable
     {
         public ShipFlight ship;
@@ -57,6 +57,8 @@ namespace SpaceGame
 
             if (GameInput.ViewPressed) SetChaseView(!ChaseViewActive, 0.6f);
             if (GameInput.AllStopPressed) ship.AllStop();
+            if (GameInput.WarpPressed) ship.warp.Toggle();
+            if (GameInput.LandPressed) ship.gear.Toggle();
             ship.ChangeThrottle(GameInput.ThrottleChange * throttleRate * Time.deltaTime);
 
             if (GameInput.FreeLook) LookAround();

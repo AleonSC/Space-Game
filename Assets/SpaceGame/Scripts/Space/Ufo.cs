@@ -13,6 +13,8 @@ namespace SpaceGame
         const float MaxWindowAngle = 28f;
 
         public ShipFlight ship;
+        public SolarSystem space;
+        public PlayerController player;
         public PilotSeat seat;
         public Spacewalk spacewalk;
         public Camera view;
@@ -55,6 +57,13 @@ namespace SpaceGame
             body.SetActive(false);
         }
 
+        void OnEnable() => space.Shifted += OnShifted;
+        void OnDisable() => space.Shifted -= OnShifted;
+        void OnShifted(Vector3 by) => position -= by;
+
+        /// <summary>It knows better than to go near a black hole, and can't keep up with the warp drive.</summary>
+        bool CanFollow => ship.Pull <= 0f && !ship.warp.Fast;
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -64,7 +73,7 @@ namespace SpaceGame
             switch (state)
             {
                 case State.Away:
-                    if (timer <= 0f && ship.Pull <= 0f) Arrive();
+                    if (timer <= 0f && CanFollow) Arrive();
                     return;
 
                 case State.Arriving:
@@ -102,6 +111,9 @@ namespace SpaceGame
             ApplyPose(dt);
             Announce();
         }
+
+        /// <summary>Which way is up for it: away from the ground, or like the axis of the planets.</summary>
+        Vector3 Up => space.Altitude(position) < 100000f ? space.Up(position) : Vector3.up;
 
         /// <summary>Starts a visit right away. Also in the component's menu in the inspector, for testing.</summary>
         [ContextMenu("Visit Now")]
@@ -143,7 +155,7 @@ namespace SpaceGame
         {
             get
             {
-                if (ship.Pull > 0f) return true; // it knows better than to go near a black hole
+                if (!CanFollow) return true;
                 Vector3 toUfo = position - ship.Position;
                 return toUfo.magnitude < passDistance * 0.6f || Vector3.Dot(ship.Velocity, toUfo.normalized) > scareSpeed;
             }
@@ -165,7 +177,7 @@ namespace SpaceGame
         bool TryFindSpot(out Vector3 found)
         {
             Transform eye = view.transform;
-            bool outside = spacewalk.Active;
+            bool outside = spacewalk.Active || player.Outside;
             bool walking = !outside && !seat.Occupied;
             Quaternion look = walking ? Quaternion.LookRotation(ViewThroughWindow(eye)) : eye.rotation;
 
@@ -206,7 +218,7 @@ namespace SpaceGame
             return best;
         }
 
-        /// <summary>No planet, station or asteroid between two points in universe space.</summary>
+        /// <summary>No hill, station or asteroid between two points in universe space.</summary>
         bool IsClear(Vector3 from, Vector3 to)
         {
             Vector3 path = to - from;
@@ -216,7 +228,8 @@ namespace SpaceGame
                 float reach = obstacle.radius + radius;
                 if ((from + path * along - obstacle.UniversePosition).sqrMagnitude < reach * reach) return false;
             }
-            return true;
+            // Starts at the ship, which can be on the ground
+            return space.IsClear(from + path * 0.1f, to, radius);
         }
 
         void StayOutOfObstacles()
@@ -227,13 +240,15 @@ namespace SpaceGame
                 float reach = obstacle.radius + radius;
                 if (away.sqrMagnitude < reach * reach) position = obstacle.UniversePosition + away.normalized * reach;
             }
+            float room = space.Altitude(position) - radius;
+            if (room < 0f) position -= space.Up(position) * room;
         }
 
         void ApplyPose(float dt)
         {
             transform.localPosition = position;
             // Lean into the movement, and towards the ship while watching it
-            Vector3 lean = Vector3.up + (ship.Position - position).normalized * 0.4f +
+            Vector3 lean = Up + (ship.Position - position).normalized * 0.4f +
                            Vector3.ClampMagnitude((velocity - ship.Velocity) / 600f, 0.7f);
             transform.localRotation = Quaternion.Slerp(transform.localRotation,
                 Quaternion.FromToRotation(Vector3.up, lean), 1f - Mathf.Exp(-4f * dt));

@@ -13,6 +13,8 @@ namespace SpaceGame
         public float streakSeconds = 0.035f;
         [Tooltip("Longer ones would reach through the ship.")]
         public float maxStreak = 18f;
+        [Tooltip("In warp they are only drawn as if the ship was this fast (m/s).")]
+        public float topSpeed = 900f;
         public Color color = new Color(0.65f, 0.8f, 1f, 1f);
 
         Mesh mesh;
@@ -46,10 +48,11 @@ namespace SpaceGame
 
         void LateUpdate()
         {
-            Vector3 travelled = ship.Velocity * Time.deltaTime;
+            Vector3 velocity = Vector3.ClampMagnitude(ship.Velocity, topSpeed);
+            Vector3 travelled = velocity * Time.deltaTime;
             Quaternion toShip = Quaternion.Inverse(ship.Rotation);
             // Never shorter than a few centimetres, so specks stay visible when drifting.
-            Vector3 streak = Vector3.ClampMagnitude(toShip * ship.Velocity * streakSeconds, maxStreak) + new Vector3(0f, 0f, 0.05f);
+            Vector3 streak = Vector3.ClampMagnitude(toShip * velocity * streakSeconds, maxStreak) + new Vector3(0f, 0f, 0.05f);
 
             for (int i = 0; i < count; i++)
             {

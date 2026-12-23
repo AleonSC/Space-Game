@@ -11,7 +11,7 @@ namespace SpaceGame
 
         static InputActionMap map;
         static InputAction move, lookMouse, lookStick, sprint, jump, interact;
-        static InputAction steerStick, throttle, strafeX, strafeY, roll, boost, allStop, freeLook, view, nextTarget;
+        static InputAction steerStick, throttle, strafeX, strafeY, roll, boost, allStop, freeLook, view, nextTarget, warp, land;
         static InputAction reel;
         static InputAction build, place, cancel, turn, paint, remove, undo, deckPlan;
         static InputAction wheel, nextItem, previousItem, nextGroup, previousGroup;
@@ -37,8 +37,11 @@ namespace SpaceGame
         public static bool Boost => boost.IsPressed();
         public static bool AllStopPressed => allStop.WasPressedThisFrame();
         public static bool FreeLook => freeLook.IsPressed();
-        public static bool ViewPressed => view.WasPressedThisFrame();
+        // On a gamepad the warp drive uses the same button, together with another one
+        public static bool ViewPressed => view.WasPressedThisFrame() && !warp.WasPressedThisFrame();
         public static bool NextTargetPressed => nextTarget.WasPressedThisFrame();
+        public static bool WarpPressed => warp.WasPressedThisFrame();
+        public static bool LandPressed => land.WasPressedThisFrame();
 
         // Spacewalk
         public static Vector3 Thrust => new Vector3(Move.x, Strafe.y, Move.y);
@@ -114,6 +117,10 @@ namespace SpaceGame
             freeLook = Button("Free Look", "<Mouse>/rightButton", "<Gamepad>/leftStickPress");
             view = Button("View", "<Keyboard>/v", "<Gamepad>/buttonNorth");
             nextTarget = Button("Next Target", "<Keyboard>/t", "<Gamepad>/rightStickPress");
+            warp = Button("Warp", "<Keyboard>/r");
+            Together(warp, "<Gamepad>/buttonSouth", "<Gamepad>/buttonNorth");
+            land = Button("Land", "<Keyboard>/g");
+            Together(land, "<Gamepad>/buttonSouth", "<Gamepad>/buttonEast");
 
             reel = Button("Reel In", "<Keyboard>/r", "<Gamepad>/buttonNorth");
 
@@ -143,6 +150,9 @@ namespace SpaceGame
             foreach (string binding in bindings) action.AddBinding(binding);
             return action;
         }
+
+        static void Together(InputAction action, string held, string pressed) =>
+            action.AddCompositeBinding("OneModifier").With("Modifier", held).With("Binding", pressed);
 
         static InputAction Axis(string name, params string[] negativePositivePairs)
         {

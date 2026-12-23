@@ -2,9 +2,10 @@
 
 First-person space game for Unity **6000.7.1f1** (URP). Walk around a small ship, sit in the cockpit and fly it.
 Recover the five survey beacons; if the hull gets damaged, repair it in the engine room.
-Stop the ship and use the airlock, on the left of the cabin, to go outside.
+Three planets orbit a sun, and the sun orbits a huge black hole. The warp drive (**R**) takes you there; press **G** to land.
+Stop the ship and use the airlock, on the left of the cabin, to go outside: floating in space, or down the ramp after a landing.
 Now and then a UFO flies by and watches you from a distance.
-Far away there is a huge black hole. Get too close and you fall in, to whatever is inside.
+Get too close to the black hole and you fall in, to whatever is inside.
 Press **B** to add rooms to the ship and furnish it the way you like.
 
 ## Open it
@@ -26,12 +27,30 @@ Commit the files Unity adds after the first open (`Scenes`, `Generated`, `Settin
 | Space | Jump | A / D, Space / Ctrl | Strafe, up / down |
 | F | Use | Q / E | Roll |
 | | | Shift | Boost |
-| **Any time** | | X | All stop |
-| B | Build | Right mouse | Look around |
-| H | Help | V / T | Outside view / next target |
-| Esc | Pause | F | Leave the seat |
+| **Any time** | | R | Warp drive on / off |
+| B | Build | G | Land, take off |
+| H | Help | X | All stop |
+| Esc | Pause | Right mouse | Look around |
+| | | V / T | Outside view / next target |
+| | | F | Leave the seat |
 
 A gamepad works too.
+
+### Planets and the warp drive
+
+| | Distance from the sun | One orbit | |
+|---|---|---|---|
+| Cinder | 8,000 km | 40 min | Grey, craters, no air |
+| Thalassa | 16,000 km | 60 min | Seas, clouds, snow. You start next to it. |
+| Goliath | 35,000 km | 120 min | Desert, with rings |
+| The sun | 400,000 km from the black hole | 6 hours | |
+
+1. Press **T** until the marker is on the place to go to, then **R**. The ship turns to it, gets faster and faster
+   (up to 20,000 km/s) and stops there by itself, after 10 to 50 seconds. Press **R** or **X** to stop earlier.
+2. Fly low over a planet and press **G**. The ship finds flat, dry ground and lands. **G** again takes off.
+3. Leave through the airlock and walk down the ramp. There is no limit to the time you can spend on the ground.
+
+Beacons Charlie, Delta and Echo are on the planets, under a beam of light. Walk or fly up to them.
 
 ### Building
 
@@ -66,10 +85,9 @@ A gamepad works too.
 
 | Distance to the centre | |
 |---|---|
-| 40 km | It starts to pull. The speed readout shows how hard. |
-| 24 km | The pull beats full throttle. Turn around and boost. |
-| 14 km | Point of no return: you are caught in an orbit that shrinks for about a minute. |
-| 2 km | The sky closes to a point behind you, and then there is nothing. |
+| 200,000 km | It starts to pull. The speed readout shows how hard. Only the warp drive gets you away. |
+| 70,000 km | Point of no return: you are caught in an orbit that shrinks for about a minute. |
+| 10,000 km | The sky closes to a point behind you, and then there is nothing. |
 
 Out of the dark grows a tesseract: an endless lattice of bookshelves. The ship drifts to a light in about 90 seconds.
 You can also fly around, at a third of the speed, or go outside. The light puts the ship back where it started.
@@ -80,6 +98,9 @@ Beacons, hull and rooms stay as they were.
 - `Scripts/`: gameplay. Flight feel is tuned on the **Ship** object in the inspector (`ShipFlight`),
   suit limits on the **Player** object (`Spacewalk`, `Tether`),
   how often the visitor comes on **Universe > UFO** (`Ufo`; its menu has **Visit Now** for testing).
+- Planets: orbits and sizes on the objects under **Universe** (`CelestialBody`), warp speed on **Ship** (`WarpDrive`),
+  landing on **Ship** (`LandingGear`). Mountains, seas and colours are in `Scripts/Planets/PlanetShape.cs`;
+  run **Space Game > Redraw Planet Maps** after changing them.
 - Black hole: size, pull and orbit time on **Universe > Black Hole** (`BlackHole`),
   the look on the **Black Hole** material.
 - Tesseract: speed and light on **Universe > Tesseract** (its menu has **Enter Now** for testing while playing),
@@ -89,3 +110,4 @@ Beacons, hull and rooms stay as they were.
 - **Space Game > Rebuild Scene** runs that code again. It overwrites manual edits to `Main.unity`.
 
 The ship stays at the world origin and the universe moves around it, so walking inside is stable at any speed.
+Planets are real size when you are near them. Far away they are drawn smaller and closer, so they fit in the camera's range.

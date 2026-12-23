@@ -19,7 +19,9 @@ namespace SpaceGame
             if (Time.time < nextRefresh) return;
             nextRefresh = Time.time + 1f / refreshRate;
 
-            flight.text = $"SPEED\n<size=64>{ship.Speed:0}</size> m/s\nTHROTTLE {ship.Throttle * 100f:0}%";
+            Hud.FormatSpeed(ship.Speed, out string number, out string unit);
+            string state = ship.gear.Landed ? "LANDED" : ship.gear.Active ? "AUTOPILOT" : ship.warp.Engaged ? "WARP DRIVE" : $"THROTTLE {ship.Throttle * 100f:0}%";
+            flight.text = $"SPEED\n<size=64>{number}</size> {unit}\n{state}";
 
             NavPoint target = mission.Target;
             navigation.text = target != null

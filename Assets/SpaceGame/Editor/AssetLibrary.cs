@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace SpaceGame.EditorTools
 {
@@ -17,7 +18,7 @@ namespace SpaceGame.EditorTools
         // Ship exterior
         public readonly Material hull, hullDark, hullAccent, engineGlow, exhaust, glass, tetherGlow, tetherLine;
         // Space
-        public readonly Material rock, planet, moon, gasGiant, planetAir, giantAir, rings, beaconGlow, reactor, dust, sky, blackHole, tesseract;
+        public readonly Material rock, globe, rings, beaconGlow, beaconBeam, warp, reactor, dust, sky, blackHole, tesseract;
         public readonly Material ufoHull, ufoRim, ufoDome, ufoGlow;
         // Furniture and colours to choose from in build mode
         public readonly Material leaf, soil, water, lampGlow, growGlow, picture, hologram, ghost, blockedGhost;
@@ -54,13 +55,15 @@ namespace SpaceGame.EditorTools
             tetherLine = Lit("Tether Line", new Color(0.95f, 0.75f, 0.2f), 0f, 0.3f);
 
             rock = Lit("Rock", new Color(0.52f, 0.48f, 0.44f), 0f, 0.12f, "Rock", 14f);
-            planet = Lit("Planet", Color.white, 0f, 0.3f, "Planet", 1f);
-            moon = Lit("Moon", Color.white, 0f, 0.05f, "Moon", 1f);
-            gasGiant = Lit("Gas Giant", Color.white, 0f, 0.1f, "GasGiant", 1f);
-            planetAir = Air("Planet Air", new Color(0.35f, 0.65f, 1f));
-            giantAir = Air("Giant Air", new Color(1f, 0.75f, 0.5f));
+            globe = Lit("Globe", Color.white, 0f, 0.3f, "Thalassa", 1f);
             rings = Additive("Rings", new Color(0.75f, 0.62f, 0.48f), 0.55f, "Rings");
             beaconGlow = Glow("Beacon Glow", new Color(1f, 0.55f, 0.12f), 6f);
+            beaconBeam = Custom("Beacon Beam", "SpaceGame/Exhaust");
+            beaconBeam.SetColor("_Color", new Color(1f, 0.45f, 0.08f));
+            beaconBeam.SetColor("_CoreColor", new Color(1f, 0.75f, 0.4f));
+            beaconBeam.SetFloat("_Intensity", 0.8f);
+            beaconBeam.SetFloat("_PlumeLength", 500f);
+            warp = Custom("Warp", "SpaceGame/Warp");
             reactor = Glow("Reactor", new Color(0.2f, 0.85f, 1f), 1.6f);
             ufoHull = Lit("Ufo Hull", new Color(0.50f, 0.52f, 0.58f), 0.55f, 0.7f);
             ufoRim = Lit("Ufo Rim", new Color(0.08f, 0.08f, 0.11f), 0.4f, 0.6f);
@@ -68,8 +71,8 @@ namespace SpaceGame.EditorTools
             ufoGlow = Glow("Ufo Glow", new Color(0.7f, 0.3f, 1f), 6f);
             dust = Additive("Dust", Color.white, 1f);
             sky = Custom("Sky", "SpaceGame/Starfield");
-            blackHole = Lens("Black Hole", new[] { planet, moon, gasGiant }, new[] { planetAir, null, giantAir }, rings);
-            rings.renderQueue = blackHole.renderQueue; // so whichever is closer is drawn last
+            blackHole = Custom("Black Hole", "SpaceGame/Black Hole");
+            rings.renderQueue = (int)RenderQueue.Transparent - 9; // in front of the sky of their planet
             tesseract = Custom("Tesseract", "SpaceGame/Tesseract");
             tesseract.SetTexture("_Books", Load<Texture2D>("Textures/Books.png"));
 
@@ -78,7 +81,7 @@ namespace SpaceGame.EditorTools
             water = Glow("Water", new Color(0.05f, 0.35f, 0.5f), 0.6f);
             lampGlow = Glow("Lamp Glow", new Color(1f, 0.72f, 0.42f), 1.6f);
             growGlow = Glow("Grow Light", new Color(0.85f, 0.45f, 1f), 1.8f);
-            picture = Lit("Picture", Color.white, 0f, 0.2f, "GasGiant", 0.7f);
+            picture = Lit("Picture", Color.white, 0f, 0.2f, "Goliath", 0.7f);
             picture.SetTextureOffset("_BaseMap", new Vector2(0.5f, 0.5f));
             hologram = Ghost("Hologram", new Color(0.3f, 0.85f, 1.3f, 0.55f));
             ghost = Ghost("Preview", new Color(0.25f, 1.1f, 0.55f, 0.5f));
@@ -214,27 +217,19 @@ namespace SpaceGame.EditorTools
             return material;
         }
 
-        static Material Air(string name, Color color)
+        /// <param name="ground">For the detailed patches around the ship, instead of the whole planet from far away.</param>
+        public static Material Planet(string name, bool ground)
         {
-            Material material = Custom(name, "SpaceGame/Atmosphere");
-            material.SetColor("_Color", color);
+            Material material = Custom(ground ? $"{name} Ground" : name, "SpaceGame/Planet");
+            material.SetTexture("_BaseMap", Load<Texture2D>($"Textures/{name}.png"));
+            material.SetTexture("_BumpMap", Load<Texture2D>($"Textures/{name}_Normal.png"));
+            material.SetTexture("_DetailMap", Load<Texture2D>("Textures/Rock.png"));
+            material.SetTexture("_DetailBump", Load<Texture2D>("Textures/Rock_Normal.png"));
+            if (ground) material.EnableKeyword("_GROUND");
             return material;
         }
 
-        /// <summary>The black hole draws what is behind it itself, so it gets the looks of the planets.</summary>
-        static Material Lens(string name, Material[] planets, Material[] airs, Material rings)
-        {
-            Material material = Custom(name, "SpaceGame/Black Hole");
-            for (int i = 0; i < planets.Length; i++)
-            {
-                material.SetTexture($"_PlanetMap{i}", planets[i].GetTexture("_BaseMap"));
-                material.SetColor($"_Air{i}", airs[i] != null ? airs[i].GetColor("_Color") : Color.black);
-            }
-            material.SetTexture("_RingMap", rings.GetTexture("_MainTex"));
-            material.SetColor("_RingColor", rings.GetColor("_Color"));
-            material.SetFloat("_RingIntensity", rings.GetFloat("_Intensity"));
-            return material;
-        }
+        public static Material Air(string name) => Custom($"{name} Air", "SpaceGame/Atmosphere");
 
         /// <summary>Reuses the existing material file if there is one, so its identity survives a rebuild.</summary>
         static Material Custom(string name, string shaderName)

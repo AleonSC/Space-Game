@@ -6,8 +6,9 @@ namespace SpaceGame
     /// Pulls the ship in. Space flows into the hole like a river, faster and faster. Far out the ship can outrun
     /// the flow. From the point of no return not even boost can: the ship is caught in an orbit that slowly
     /// shrinks. As it falls in, the sky closes to a point behind it. After that comes the tesseract.
-    /// Lives directly under the Universe object.
+    /// Sits next to its <see cref="CelestialBody"/>, in the middle of everything.
     /// </summary>
+    [RequireComponent(typeof(CelestialBody))]
     public class BlackHole : MonoBehaviour
     {
         enum Danger { None, Near, Pulled, Caught, Inside }
@@ -17,23 +18,24 @@ namespace SpaceGame
         public ShipFlight ship;
         public CameraRig cameraRig;
         public Hud hud;
-        public Light sun;
         public Tesseract tesseract;
         public AudioSource rumble;
 
         [Header("Distance from the centre (m)")]
         [Tooltip("Nothing is felt further out than this.")]
-        public float reach = 40000f;
+        public float reach = 200000000f;
         [Tooltip("Closer than this, the ship can't get away any more.")]
-        public float noReturn = 14000f;
+        public float noReturn = 70000000f;
         [Tooltip("The size of the black hole itself. The shadow you see is 2.6 times as big.")]
-        public float horizon = 2000f;
+        public float horizon = 10000000f;
+        [Tooltip("How fast the ship is drawn in at the point of no return, in m/s.")]
+        public float pullSpeed = 2500000f;
 
         [Header("Orbit")]
         [Tooltip("Roughly how long the ship circles before it falls in.")]
         public float orbitSeconds = 65f;
         [Tooltip("Speed at the point of no return, in m/s. Faster further in.")]
-        public float orbitSpeed = 2200f;
+        public float orbitSpeed = 11000000f;
         [Tooltip("Degrees per second. Keeps the last few turns from becoming a blur.")]
         public float fastestTurn = 45f;
         [Tooltip("How quickly the ship is swept from its own course into the orbit.")]
@@ -52,38 +54,44 @@ namespace SpaceGame
         /// <summary>How much of the sky can still be seen. 1 is all of it, 0 is nothing.</summary>
         public float Opening { get; private set; } = 1f;
 
-        Vector3 Center => transform.localPosition;
+        /// <summary>How much sunlight still gets to the ship, from 0 to 1.</summary>
+        public float Daylight { get; private set; } = 1f;
 
+        public CelestialBody Body => body;
+
+        CelestialBody body;
         Vector3 axis;         // the ship orbits around this
         float inwards, along; // the ship's speed towards the hole and along the orbit, m/s
         Danger warned;
         float darkTime;
-        float sunIntensity;
 
-        void Awake() => sunIntensity = sun.intensity;
+        void Awake() => body = GetComponent<CelestialBody>();
+
+        /// <summary>From the centre of the hole to a place in universe space.</summary>
+        public Vector3d From(Vector3 position) => (Vector3d)position - body.Center;
 
         /// <summary>How fast space flows towards the hole at a place in universe space, in m/s.</summary>
         public Vector3 Flow(Vector3 position)
         {
-            Vector3 toCenter = Center - position;
-            float distance = Mathf.Max(toCenter.magnitude, noReturn);
+            Vector3d outward = From(position);
+            float distance = Mathf.Max((float)outward.magnitude, noReturn);
             if (distance >= reach) return Vector3.zero;
-            // Exactly boost speed at the point of no return, nothing at the edge
+            // Strongest at the point of no return, nothing at the edge
             float edge = Square(noReturn / reach);
             float strength = (Square(noReturn / distance) - edge) / (1f - edge);
-            return toCenter.normalized * (ship.boostSpeed * strength);
+            return (Vector3)outward.normalized * (-pullSpeed * strength);
         }
 
         /// <summary>Catches the ship if it is too close.</summary>
         public void Catch(Vector3 position, Vector3 velocity)
         {
-            Vector3 outward = position - Center;
-            if (Caught || outward.magnitude > noReturn) return;
+            Vector3d away = From(position);
+            if (Caught || away.magnitude > noReturn) return;
             Caught = true;
             darkTime = 0f;
 
             // Keep going the way the ship already goes. When it falls straight in, go around with the disc.
-            outward.Normalize();
+            var outward = (Vector3)away.normalized;
             inwards = -Vector3.Dot(velocity, outward);
             Vector3 sideways = velocity + outward * inwards;
             along = sideways.magnitude;
@@ -98,9 +106,9 @@ namespace SpaceGame
         /// </summary>
         public void Orbit(ref Vector3 position, ref Vector3 velocity, ref Quaternion rotation, float dt)
         {
-            Vector3 outward = position - Center;
-            float distance = Mathf.Max(outward.magnitude, horizon);
-            outward.Normalize();
+            Vector3d away = From(position);
+            float distance = Mathf.Max((float)away.magnitude, horizon);
+            var outward = (Vector3)away.normalized;
             float sky = SkyLeft(distance);
 
             float sweep = 1f - Mathf.Exp(-dt / sweepSeconds);
@@ -118,7 +126,7 @@ namespace SpaceGame
             distance = Mathf.Max(distance - inwards * dt, horizon);
             Quaternion turn = Quaternion.AngleAxis(along / distance * dt * Mathf.Rad2Deg, axis);
             outward = turn * outward;
-            position = Center + outward * distance;
+            position = (Vector3)(body.Center + (Vector3d)outward * distance);
             velocity = Vector3.Cross(axis, outward) * along - outward * inwards;
             rotation = turn * rotation;
 
@@ -140,23 +148,22 @@ namespace SpaceGame
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
-            float distance = (ship.Position - Center).magnitude;
-            float strength = Caught ? 1f : ship.Pull / ship.boostSpeed;
+            var distance = (float)From(ship.Position).magnitude;
+            float strength = Caught ? 1f : ship.Pull / pullSpeed;
             bool dark = Caught && distance < horizon * 1.0002f;
 
             // Only close by, so that the view fits in with what is around the hole
             Opening = dark ? 0f : Mathf.Lerp(SkyLeft(distance), 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(horizon * 3f, horizon * 8f, distance)));
             Shader.SetGlobalFloat(HoleDepth, 1f - Opening);
-            float daylight = Mathf.SmoothStep(0f, 1f, Opening / ClosingFrom);
-            sun.intensity = sunIntensity * daylight;
+            Daylight = Mathf.SmoothStep(0f, 1f, Opening / ClosingFrom);
 
-            Warn(dark ? Danger.Inside : Caught ? Danger.Caught : ship.Pull > ship.cruiseSpeed ? Danger.Pulled : ship.Pull > 0f ? Danger.Near : Danger.None);
+            Warn(dark ? Danger.Inside : Caught ? Danger.Caught : strength > 0.3f ? Danger.Pulled : ship.Pull > 0f ? Danger.Near : Danger.None);
 
-            rumble.volume = Mathf.MoveTowards(rumble.volume, 0.7f * Mathf.Sqrt(strength) * daylight, dt);
+            rumble.volume = Mathf.MoveTowards(rumble.volume, 0.7f * Mathf.Sqrt(strength) * Daylight, dt);
             rumble.pitch = 0.8f + 0.4f * strength;
             if (rumble.volume > 0f && !rumble.isPlaying) rumble.Play();
             else if (rumble.volume <= 0f && rumble.isPlaying) rumble.Stop();
-            cameraRig.Tremble(0.35f * strength * daylight);
+            cameraRig.Tremble(0.35f * strength * Daylight);
 
             if (dark)
             {
@@ -172,8 +179,8 @@ namespace SpaceGame
             if (danger <= warned) return;
             warned = danger;
             hud.ShowMessage(
-                danger == Danger.Near ? "The black hole is pulling at the ship. Keep your distance." :
-                danger == Danger.Pulled ? "The pull is stronger than the engines. Turn around and boost!" :
+                danger == Danger.Near ? "The black hole is pulling at the ship. Only the warp drive is fast enough to get away." :
+                danger == Danger.Pulled ? "The pull is getting too strong. Turn around and warp!" :
                 danger == Danger.Caught ? "Too close. Nothing can break out of this orbit." :
                 "No stars. No signal. Nothing.", danger == Danger.Inside ? darkSeconds : 7f);
         }

@@ -1,0 +1,335 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SpaceGame
+{
+    /// <summary>
+    /// Lands the ship by itself: finds a flat, dry place, levels the ship, flies there and comes down softly.
+    /// Then the legs stand on the ground, each as long as it has to be.
+    /// </summary>
+    public class LandingGear : MonoBehaviour
+    {
+        enum State { Flying, Searching, Descending, Landed, TakingOff }
+
+        const float GridStep = 3.5f;       // metres between the places that are checked under the ship
+        const int PlacesPerFrame = 8, MostPlaces = 1500;
+        const float FlatEnough = 2f, StillFlat = 4.2f; // metres between the highest and the lowest place
+
+        public ShipFlight ship;
+        public SolarSystem space;
+        public Mission mission;
+        public Hud hud;
+        public CameraRig cameraRig;
+        public LandingLeg[] legs;
+        public Light[] lamps;
+        public AudioSource servo, touchdown;
+
+        [Tooltip("Can start to land from this high above the ground (m).")]
+        public float highest = 5000f;
+        [Tooltip("The floor of the ship ends up this far above the highest ground under it (m).")]
+        public float floorHeight = 1.15f;
+        [Tooltip("m/s²")]
+        public float thrust = 45f;
+        public float fastest = 220f;
+        [Tooltip("Degrees per second.")]
+        public float levelSpeed = 40f;
+
+        [Header("What has to fit on the ground, in ship space (m)")]
+        [Tooltip("The left side leaves room for the ramp.")]
+        public float left = -14f;
+        public float right = 8f, rear = -10.5f, front = 6.5f;
+
+        State state;
+        Planet planet;
+        Vector3d around, spot, best; // from the centre of the planet
+        Vector3 heading;
+        int tried;
+        float bestSpread;
+        float extended;
+
+        /// <summary>The ship is landing, landed or taking off, and flies by itself.</summary>
+        public bool Active => state != State.Flying;
+        public bool Landed => state == State.Landed;
+        /// <summary>The planet the ship stands on.</summary>
+        public Planet Planet => planet;
+
+        void Awake() => ShowLamps(false);
+
+        /// <summary>Lands, stops landing, or takes off.</summary>
+        public void Toggle()
+        {
+            switch (state)
+            {
+                case State.Landed:
+                    TakeOff();
+                    break;
+                case State.Searching:
+                case State.Descending:
+                    hud.ShowMessage("Landing cancelled.", 3f);
+                    Leave();
+                    break;
+                case State.Flying:
+                    Begin();
+                    break;
+            }
+        }
+
+        void Begin()
+        {
+            string problem =
+                ship.tesseract.Inside || ship.Caught ? "There is no ground here." :
+                !ship.EnginesOnline ? "The engines are offline. Repair them in the engine room." :
+                space.Altitude(ship.Position) > highest ? $"Too high to land. Get closer than {Hud.FormatDistance(highest)} to a planet." : null;
+            if (problem != null)
+            {
+                hud.ShowMessage(problem, 4f);
+                return;
+            }
+
+            ship.warp.Stop();
+            planet = space.Nearest;
+            heading = ship.Rotation * Vector3.forward;
+            Vector3d here = space.FromPlanet(ship.Position);
+            Vector3 up = space.Up(ship.Position);
+            // Nose down there is no heading, but the top of the ship points somewhere
+            if (Vector3.Cross(heading, up).magnitude < 0.3f) heading = ship.Rotation * Vector3.up * -Mathf.Sign(Vector3.Dot(heading, up));
+
+            around = here;
+            NavPoint target = mission.Target;
+            if (target != null && target.Body == planet.Body && target.CenterDistance < highest * 1.5f && !target.GetComponent<Planet>())
+                around = here + target.FromShip;
+            tried = 0;
+            bestSpread = float.MaxValue;
+            state = State.Searching;
+            ShowLamps(true);
+            hud.ShowMessage("Looking for a place to land...", 30f);
+        }
+
+        void TakeOff()
+        {
+            if (!ship.EnginesOnline)
+            {
+                hud.ShowMessage("The engines are offline. Repair them in the engine room.", 4f);
+                return;
+            }
+            state = State.TakingOff;
+            servo.Play();
+        }
+
+        void Leave()
+        {
+            state = State.Flying;
+            ShowLamps(false);
+        }
+
+        void ShowLamps(bool on)
+        {
+            foreach (Light lamp in lamps) lamp.enabled = on;
+        }
+
+        // ---------------------------------------------------------------- Looking for a place
+
+        /// <summary>Checks a few places at a time, further and further out.</summary>
+        void Search()
+        {
+            for (int i = 0; i < PlacesPerFrame; i++)
+            {
+                if (tried >= MostPlaces || bestSpread <= FlatEnough || bestSpread <= StillFlat && tried > 300)
+                {
+                    if (bestSpread > StillFlat)
+                    {
+                        hud.ShowMessage("There is no flat, dry ground around here.", 5f);
+                        Leave();
+                        return;
+                    }
+                    spot = best;
+                    state = State.Descending;
+                    servo.Play();
+                    hud.ShowMessage($"Landing on {planet.Label}.", 4f);
+                    return;
+                }
+
+                float angle = tried * 2.39996f, distance = 30f * Mathf.Pow(tried, 0.62f);
+                tried++;
+                Vector3 up = (Vector3)around.normalized;
+                Quaternion level = Quaternion.LookRotation(Flat(heading, up), up);
+                Vector3d place = around + level * new Vector3(Mathf.Cos(angle) * distance, 0f, Mathf.Sin(angle) * distance);
+                float spread = Spread(place.normalized, Mathf.Min(bestSpread, StillFlat), out float highestGround);
+                if (spread >= bestSpread) continue;
+                bestSpread = spread;
+                best = place.normalized * (planet.Body.radius + highestGround + floorHeight);
+            }
+        }
+
+        /// <summary>The difference between the highest and the lowest ground under the ship, or the largest number if it can't land.</summary>
+        float Spread(Vector3d direction, float limit, out float highestGround)
+        {
+            float lowest = float.MaxValue;
+            highestGround = float.MinValue;
+            PlanetShape shape = planet.Shape;
+            foreach (Vector3d place in Footprint(direction))
+            {
+                float height = shape.Height(place.normalized, GridStep * 0.4f);
+                lowest = Mathf.Min(lowest, height);
+                highestGround = Mathf.Max(highestGround, height);
+                if (highestGround - lowest > limit || shape.HasSea && lowest < 1.5f) return float.MaxValue;
+            }
+
+            // Not on top of a beacon
+            foreach (Beacon beacon in mission.beacons)
+            {
+                var nav = beacon.GetComponent<NavPoint>();
+                if (!beacon.isActiveAndEnabled || nav.Body != planet.Body) continue;
+                Vector3d gap = nav.FromBody - direction * (planet.Body.radius + highestGround);
+                if (gap.magnitude < 22f + ship.AddedLength + ship.AddedWidth) return float.MaxValue;
+            }
+            return highestGround - lowest;
+        }
+
+        /// <summary>Places on the ground, from the centre of the planet, if the ship stands there.</summary>
+        IEnumerable<Vector3d> Footprint(Vector3d direction)
+        {
+            Quaternion level = Level((Vector3)direction);
+            float x0 = Mathf.Min(left, -right - ship.AddedWidth), x1 = right + ship.AddedWidth, z0 = rear - ship.AddedLength;
+            int columns = Mathf.CeilToInt((x1 - x0) / GridStep), rows = Mathf.CeilToInt((front - z0) / GridStep);
+            for (int i = 0; i <= columns; i++)
+                for (int j = 0; j <= rows; j++)
+                    yield return direction * planet.Body.radius +
+                                 level * new Vector3(Mathf.Lerp(x0, x1, (float)i / columns), 0f, Mathf.Lerp(z0, front, (float)j / rows));
+        }
+
+        /// <summary>Upright, with the same heading.</summary>
+        Quaternion Level(Vector3 up) => Quaternion.LookRotation(Flat(heading, up), up);
+
+        static Vector3 Flat(Vector3 direction, Vector3 up) => (direction - up * Vector3.Dot(direction, up)).normalized;
+
+        // ---------------------------------------------------------------- Flying there
+
+        /// <summary>Moves the ship. Called instead of the normal flight model while <see cref="Active"/>.</summary>
+        public void Fly(ref Vector3 position, ref Vector3 velocity, ref Quaternion rotation, float dt)
+        {
+            Vector3d center = planet.Body.Center;
+            if (state == State.Landed)
+            {
+                velocity = Vector3.zero;
+                position = (Vector3)(center + spot);
+                if (ship.controls.strafe.y > 0.5f) TakeOff();
+                return;
+            }
+
+            Vector3d here = position - center;
+            Vector3 up = (Vector3)here.normalized, wanted = Vector3.zero;
+            if (state == State.Searching) Search();
+            if (state == State.Flying) return;
+
+            Quaternion level = Level(up);
+            float tilt = Quaternion.Angle(rotation, level);
+            rotation = Quaternion.RotateTowards(rotation, level, Mathf.Min(levelSpeed, tilt * 1.5f + 1f) * dt);
+
+            if (state == State.TakingOff)
+            {
+                var risen = (float)(here.magnitude - spot.magnitude);
+                wanted = up * Mathf.Lerp(3f, 25f, risen / 25f);
+                if (risen > 35f) Leave();
+            }
+            else if (state == State.Descending)
+            {
+                wanted = Approach(here, up, tilt, out float above, out float aside);
+                velocity = Vector3.MoveTowards(velocity, wanted, Braking(here, up, velocity) * dt);
+                if (aside < 0.05f && above + Vector3.Dot(velocity, up) * dt <= 0.02f && tilt < 0.5f)
+                {
+                    TouchDown(ref position, ref velocity, ref rotation);
+                    return;
+                }
+                position += velocity * dt;
+                if (aside > 3f) StayAbove(ref position, ref velocity, up);
+                return;
+            }
+            velocity = Vector3.MoveTowards(velocity, wanted, Braking(here, up, velocity) * dt);
+            position += velocity * dt;
+            if (state == State.Searching) StayAbove(ref position, ref velocity, up);
+        }
+
+        /// <summary>As hard as it takes. The pilot may come in much too fast.</summary>
+        float Braking(Vector3d here, Vector3 up, Vector3 velocity)
+        {
+            float falling = Mathf.Max(0f, -Vector3.Dot(velocity, up));
+            return Mathf.Max(thrust, velocity.magnitude, falling * falling / Mathf.Max(1f, Room(here) - 5f));
+        }
+
+        void StayAbove(ref Vector3 position, ref Vector3 velocity, Vector3 up)
+        {
+            float missing = ship.hullRadius + 1f - Room(position - planet.Body.Center);
+            if (missing <= 0f) return;
+            position += up * missing;
+            velocity -= up * Mathf.Min(0f, Vector3.Dot(velocity, up));
+        }
+
+        Vector3 Approach(Vector3d here, Vector3 up, float tilt, out float above, out float aside)
+        {
+            var path = (Vector3)(spot - here);
+            var spotUp = (Vector3)spot.normalized;
+            above = -Vector3.Dot(path, spotUp);
+            Vector3 across = path + spotUp * above;
+            aside = across.magnitude;
+
+            // Come down along a slope, the last metres straight, and only when upright
+            float height = Mathf.Max(0f, aside - 1f) * 0.6f + (tilt > 1f ? 15f : 0f);
+            float down = above - height;
+            float speed = Mathf.Sign(down) * -Speed(Mathf.Abs(down));
+            if (height <= 0.7f) speed = Mathf.Min(speed, -0.5f);
+            // Over the hills on the way there
+            if (aside > 60f)
+            {
+                float room = Mathf.Min(Room(here), Room(here + across.normalized * Mathf.Min(aside - 40f, 250f)));
+                if (room < 70f) speed = Mathf.Max(speed, (70f - room) * 0.8f);
+            }
+            return across.normalized * Mathf.Min(Speed(aside), aside * 2f) + up * speed;
+        }
+
+        float Room(Vector3d place) => (float)planet.Altitude(place);
+
+        /// <summary>The fastest it can go and still stop in time.</summary>
+        float Speed(float distance) => Mathf.Min(distance * 0.9f, 0.6f * Mathf.Sqrt(2f * thrust * distance), fastest);
+
+        void TouchDown(ref Vector3 position, ref Vector3 velocity, ref Quaternion rotation)
+        {
+            state = State.Landed;
+            velocity = Vector3.zero;
+            rotation = Level((Vector3)spot.normalized);
+            position = (Vector3)(planet.Body.Center + spot);
+            cameraRig.Shake(0.45f);
+            touchdown.Play();
+            hud.ShowMessage($"Landed on {planet.Label}. You can go outside through the airlock.", 7f);
+        }
+
+        /// <summary>Stands up straight again after the ship has changed its size.</summary>
+        public void Settle()
+        {
+            Vector3d direction = spot.normalized;
+            float highestGround = float.MinValue;
+            foreach (Vector3d place in Footprint(direction))
+                highestGround = Mathf.Max(highestGround, planet.Shape.Height(place.normalized, GridStep * 0.4f));
+            spot = direction * (planet.Body.radius + highestGround + floorHeight);
+        }
+
+        void LateUpdate()
+        {
+            bool down = state == State.Landed || state == State.Descending;
+            extended = Mathf.MoveTowards(extended, down ? 1f : 0f, Time.deltaTime / 2.5f);
+            foreach (LandingLeg leg in legs)
+            {
+                float length = leg.longest * 0.4f;
+                if (down)
+                {
+                    // Exactly to the ground below it, once the ship stands
+                    Quaternion level = Level((Vector3)spot.normalized);
+                    Vector3d hip = spot + level * ship.transform.InverseTransformPoint(leg.transform.position);
+                    length = (float)planet.Altitude(hip);
+                }
+                leg.Show(Mathf.SmoothStep(0f, 1f, extended), length);
+            }
+        }
+    }
+}

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace SpaceGame
 {
     /// <summary>
-    /// A sphere the ship can hit. Lives under the Universe object and must not move within it.
+    /// A sphere the ship can hit. Belongs to a <see cref="CelestialBody"/> and must not move within it.
     /// Checked by ShipFlight directly, so no physics colliders have to be dragged around each frame.
     /// </summary>
     public class SpaceObstacle : MonoBehaviour
@@ -12,15 +12,18 @@ namespace SpaceGame
         static readonly List<SpaceObstacle> all = new List<SpaceObstacle>();
         public static IReadOnlyList<SpaceObstacle> All => all;
 
-        [Tooltip("Metres, in universe space (ignores this object's scale).")]
+        [Tooltip("Metres, in real size (ignores this object's scale).")]
         public float radius = 10f;
 
-        public Vector3 UniversePosition { get; private set; }
+        CelestialBody body;
+        Vector3 offset;
+
+        public Vector3 UniversePosition => (Vector3)body.Center + offset;
 
         void OnEnable()
         {
-            Transform universe = GetComponentInParent<Universe>().transform;
-            UniversePosition = universe.InverseTransformPoint(transform.position);
+            body = GetComponentInParent<CelestialBody>();
+            offset = body.OffsetOf(transform);
             all.Add(this);
         }
 

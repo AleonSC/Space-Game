@@ -17,6 +17,7 @@ namespace SpaceGame
         static readonly int State = Shader.PropertyToID("_TesseractState");
 
         public ShipFlight ship;
+        public SolarSystem space;
         public Mission mission;
         public Hud hud;
         public Light sun;
@@ -54,18 +55,12 @@ namespace SpaceGame
         public float Whiteout { get; private set; }
 
         readonly List<GameObject> gone = new List<GameObject>();
-        Color sunColor, spaceAmbient;
-        float sunIntensity;
+        Color spaceAmbient;
         NavPoint targetBefore;
         float time, whiteTime;
         bool greeted, signalLost;
 
-        void Awake()
-        {
-            sunColor = sun.color;
-            sunIntensity = sun.intensity;
-            spaceAmbient = RenderSettings.ambientLight;
-        }
+        void Awake() => spaceAmbient = RenderSettings.ambientLight;
 
         /// <summary>The slow current towards the light, in m/s.</summary>
         public Vector3 Flow(Vector3 position)
@@ -115,10 +110,8 @@ namespace SpaceGame
             view.SetActive(false);
             wayOut.gameObject.SetActive(false);
             music.Stop();
-            sun.color = sunColor;
-            sun.intensity = sunIntensity;
-            RenderSettings.ambientLight = spaceAmbient;
 
+            space.GoToStart();
             ship.Restart(Vector3.zero, Vector3.zero);
             foreach (GameObject thing in gone) thing.SetActive(true);
             gone.Clear();

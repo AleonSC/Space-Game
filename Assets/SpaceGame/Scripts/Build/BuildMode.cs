@@ -60,7 +60,7 @@ namespace SpaceGame
         void Update()
         {
             if (GameSession.Paused || Time.deltaTime <= 0f) return;
-            if (!player.ControlEnabled)
+            if (!player.ControlEnabled || player.Outside)
             {
                 if (Active) SetActive(false);
                 return;

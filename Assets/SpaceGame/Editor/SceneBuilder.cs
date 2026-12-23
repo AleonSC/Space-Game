@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "6";
+        const string Version = "7";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -90,6 +90,12 @@ namespace SpaceGame.EditorTools
             var space = new SpaceBuilder(assets);
             space.Build();
             ship.Flight.universe = space.Root;
+            ship.Flight.space = space.Space;
+            space.Space.ship = ship.Flight;
+            space.Space.view = rig.cameraTransform;
+            foreach (Beacon beacon in space.Beacons) beacon.player = player;
+            controller.space = space.Space;
+            controller.ship = ship.Flight;
 
             var dustObject = new GameObject("Space Dust", typeof(MeshFilter), typeof(MeshRenderer));
             dustObject.GetComponent<MeshRenderer>().sharedMaterial = assets.dust;
@@ -107,6 +113,14 @@ namespace SpaceGame.EditorTools
             mission.recoverSound.volume = 0.6f;
             ship.Display.mission = mission;
             ship.Airlock.hud = hud;
+            ship.Warp.space = space.Space;
+            ship.Warp.blackHole = space.Hole;
+            ship.Warp.mission = mission;
+            ship.Warp.hud = hud;
+            ship.Gear.space = space.Space;
+            ship.Gear.mission = mission;
+            ship.Gear.hud = hud;
+            ship.Airlock.ramp.space = space.Space;
 
             hud.ship = ship.Flight;
             hud.hull = ship.Hull;
@@ -115,9 +129,13 @@ namespace SpaceGame.EditorTools
             hud.spacewalk = interactor.spacewalk;
             hud.airlock = ship.Airlock;
             hud.mission = mission;
+            hud.space = space.Space;
+            hud.player = controller;
             hud.view = rig.cameraTransform.GetComponent<Camera>();
 
             space.Ufo.ship = ship.Flight;
+            space.Ufo.space = space.Space;
+            space.Ufo.player = controller;
             space.Ufo.seat = ship.Seat;
             space.Ufo.spacewalk = interactor.spacewalk;
             space.Ufo.view = hud.view;
@@ -128,12 +146,12 @@ namespace SpaceGame.EditorTools
             space.Hole.cameraRig = rig;
             space.Hole.hud = hud;
             space.Hole.rumble = Loop(space.Hole.gameObject, "Audio/rumble_loop.wav", 0f);
-            space.Hole.sun = space.Sun;
             space.Hole.tesseract = space.Tesseract;
             hud.blackHole = space.Hole;
 
             ship.Flight.tesseract = space.Tesseract;
             space.Tesseract.ship = ship.Flight;
+            space.Tesseract.space = space.Space;
             space.Tesseract.mission = mission;
             space.Tesseract.hud = hud;
             space.Tesseract.sun = space.Sun;
@@ -156,6 +174,7 @@ namespace SpaceGame.EditorTools
             ship.Structure.ufo = space.Ufo;
             ship.Structure.reflections = RenderSetup.ApplyToScene(assets, space.Sun);
             ship.Structure.Preview();
+            space.Space.Prepare();
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.MarkSceneDirty(scene);
@@ -248,7 +267,7 @@ namespace SpaceGame.EditorTools
             camera.clearFlags = CameraClearFlags.Skybox;
             camera.fieldOfView = 68f;
             camera.nearClipPlane = 0.05f;
-            camera.farClipPlane = 150000f;
+            camera.farClipPlane = 500000f;
             camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             return rig;
         }

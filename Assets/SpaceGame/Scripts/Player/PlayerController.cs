@@ -2,7 +2,10 @@ using UnityEngine;
 
 namespace SpaceGame
 {
-    /// <summary>First-person movement. The ship never moves in world space, so "down" is always -Y.</summary>
+    /// <summary>
+    /// First-person movement, in the ship and on the ground around it. The ship never moves in world space, and lands
+    /// upright, so "down" is always -Y.
+    /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
     {
@@ -16,6 +19,16 @@ namespace SpaceGame
         public float jumpHeight = 0.35f;
         public float gravity = 9.81f;
 
+        [Header("On a planet")]
+        public SolarSystem space;
+        public ShipFlight ship;
+        [Tooltip("Steeper ground than this can't be climbed (degrees).")]
+        public float steepest = 48f;
+        [Tooltip("Metres")]
+        public float deepestWater = 0.7f;
+        [Tooltip("How far the player can get from the ship (m).")]
+        public float farthest = 2500f;
+
         [Header("Feel")]
         public float bobHeight = 0.025f;
         public float strideLength = 1.5f;
@@ -26,9 +39,14 @@ namespace SpaceGame
         float yaw, pitch;
         float stride;
         float headHeight;
+        bool onGround; // on the ground of a planet
 
         /// <summary>Off while the player is in the pilot's seat or on a spacewalk.</summary>
         public bool ControlEnabled { get; private set; } = true;
+        /// <summary>Out of the airlock, on the ground of a planet.</summary>
+        public bool Outside { get; private set; }
+        /// <summary>As far from the ship as possible.</summary>
+        public bool AtLimit { get; private set; }
         /// <summary>Stands still while something else uses the controls.</summary>
         public bool Busy { get; set; }
 
@@ -80,6 +98,13 @@ namespace SpaceGame
             controller.enabled = wasEnabled;
         }
 
+        /// <summary>The hatch is open and the planet takes over from the ship's own gravity, or the other way round.</summary>
+        public void SetOutside(bool outside)
+        {
+            Outside = outside;
+            onGround = AtLimit = false;
+        }
+
         void Look()
         {
             Vector2 look = GameInput.Look;
@@ -96,27 +121,69 @@ namespace SpaceGame
             Vector3 wanted = transform.rotation * new Vector3(input.x, 0f, input.y) * speed;
             planarVelocity = Vector3.MoveTowards(planarVelocity, wanted, acceleration * dt);
 
-            if (body.isGrounded)
+            float weight = Outside ? space.Nearest.gravity : gravity;
+            if (body.isGrounded || onGround)
             {
-                verticalVelocity = -2f; // keeps the controller pressed to the floor
+                // Keeps the controller pressed to the floor, also down the ramp
+                verticalVelocity = Outside ? Mathf.Min(-2f, -planarVelocity.magnitude * 0.7f) : -2f;
                 if (GameInput.JumpPressed && !Busy) verticalVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
             }
             else
             {
-                verticalVelocity -= gravity * dt;
+                verticalVelocity -= weight * dt;
             }
 
+            Vector3 before = transform.position;
             CollisionFlags hits = body.Move((planarVelocity + Vector3.up * verticalVelocity) * dt);
             if ((hits & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
+            if (Outside) StandOnGround(before, (hits & CollisionFlags.Below) != 0);
 
             UpdateStride(dt);
+        }
+
+        /// <summary>The ground has no collider. The planet says how high it is.</summary>
+        /// <param name="onRamp">There is something else under the player's feet.</param>
+        void StandOnGround(Vector3 before, bool onRamp)
+        {
+            Vector3 after = transform.position;
+            float above = AboveGround(after, out float height), aboveBefore = AboveGround(before, out float heightBefore);
+            float walked = new Vector2(after.x - before.x, after.z - before.z).magnitude;
+            float climbed = after.y - above - (before.y - aboveBefore);
+
+            AtLimit = Far(after) > farthest;
+            bool blocked = above < 0.3f && climbed > walked * Mathf.Tan(steepest * Mathf.Deg2Rad) + 0.001f ||
+                           height < -deepestWater && height < heightBefore ||
+                           AtLimit && Far(after) > Far(before);
+            if (blocked)
+            {
+                body.Move(new Vector3(before.x - after.x, 0f, before.z - after.z));
+                planarVelocity = Vector3.zero;
+                above = AboveGround(transform.position, out _);
+            }
+
+            // Down small bumps without taking off
+            bool wasOnGround = onGround;
+            onGround = above <= 0.01f || wasOnGround && !onRamp && above < 0.35f && verticalVelocity <= 0f;
+            if (onGround && verticalVelocity <= 0f) body.Move(Vector3.down * above);
+            else if (above < 0f) body.Move(Vector3.up * -above);
+        }
+
+        static float Far(Vector3 position) => new Vector2(position.x, position.z).magnitude;
+
+        /// <param name="height">Of the ground, above the sea.</param>
+        float AboveGround(Vector3 feet, out float height)
+        {
+            Vector3d place = space.FromPlanet(space.ToUniverse(feet));
+            double distance = place.magnitude, surface = space.Nearest.Surface(place / distance, out height);
+            float depth = space.Nearest.Shape.HasSea ? Mathf.Min(0f, height) : 0f;
+            return (float)(distance - surface) - depth;
         }
 
         void UpdateStride(float dt)
         {
             Vector3 actual = body.velocity;
             actual.y = 0f;
-            float distance = body.isGrounded ? actual.magnitude * dt : 0f;
+            float distance = body.isGrounded || onGround ? actual.magnitude * dt : 0f;
 
             float before = stride;
             stride += distance / strideLength;

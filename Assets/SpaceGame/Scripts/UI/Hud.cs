@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,6 +17,8 @@ namespace SpaceGame
         public Mission mission;
         public BuildMode building;
         public BlackHole blackHole;
+        public SolarSystem space;
+        public PlayerController player;
         public Tesseract tesseract;
         public Camera view;
 
@@ -59,8 +62,11 @@ namespace SpaceGame
         const string FootHelp =
             "WASD  walk\nShift  sprint\nSpace  jump\nF  use\nB  build\nH  hide help";
         const string FlightHelp =
-            "Mouse  steer\nW / S  throttle\nA / D  strafe\nSpace / Ctrl  up, down\nQ / E  roll\nShift  boost\nX  all stop\n" +
+            "Mouse  steer\nW / S  throttle\nA / D  strafe\nSpace / Ctrl  up, down\nQ / E  roll\nShift  boost\nR  warp drive\nG  land, take off\nX  all stop\n" +
             "Right mouse  look around\nV  outside view\nT  next target\nF  leave seat\nH  hide help";
+
+        const string GroundHelp =
+            "WASD  walk\nShift  sprint\nSpace  jump\nF  use\nH  hide help";
 
         const string BuildHelp =
             "BUILDING\nMouse wheel  furniture\nQ / E  category\nClick  place, move\nR  turn\nC  colour, paint\nX  remove\nZ  undo\n" +
@@ -71,9 +77,13 @@ namespace SpaceGame
         const string SuitHelp =
             "WASD  thrust\nSpace / Ctrl  up, down\nMouse  look\nQ / E  roll\nX  brake\nR  reel in, no fuel\nF  clip on, use\nH  hide help";
 
+        const float ShowAltitude = 60000f; // metres
+        const float VeryFar = 100000f;
+
         float messageTime;
         float oxygenBefore, fuelBefore;
         bool showHelp = true;
+        bool explainedWarp, atLimit;
 
         public bool ShowingMessage => messageTime > 0f;
 
@@ -99,10 +109,10 @@ namespace SpaceGame
                 : new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, spacewalk.Blackout));
 
             if (GameInput.HelpPressed) showHelp = !showHelp;
-            help.text = !showHelp ? "" : flying ? FlightHelp : outside ? SuitHelp : planning ? PlanHelp : decorating ? BuildHelp : FootHelp;
+            help.text = !showHelp ? "" : flying ? FlightHelp : outside ? SuitHelp : planning ? PlanHelp : decorating ? BuildHelp : player.Outside ? GroundHelp : FootHelp;
 
             Interactable usable = interactor.Current;
-            prompt.text = decorating ? building.Prompt : usable != null ? $"[F]  {usable.Prompt}" : "";
+            prompt.text = decorating ? building.Prompt : usable != null ? $"[F]  {usable.Prompt}" : flying ? FlightPrompt() : "";
             beaconCount.text = $"BEACONS  {mission.Recovered}/{mission.Total}";
 
             messageTime -= Time.deltaTime;
@@ -110,12 +120,16 @@ namespace SpaceGame
 
             if (flying) UpdateFlight();
             if (outside) UpdateSuit();
+            if (player.AtLimit && !atLimit) ShowMessage("This is as far as you can go on foot.", 4f);
+            atLimit = player.AtLimit;
 
             NavPoint target = mission.Target;
             if (flying && target != null)
                 ShowMarker(target.transform.position, $"{target.label}\n{FormatDistance(target.Distance)}");
             else if (outside && !airlock.PlayerInChamber)
                 ShowMarker(airlock.outerDoor.transform.position + Vector3.up, "Airlock");
+            else if (player.Outside && !airlock.PlayerInChamber)
+                ShowMarker(airlock.outerDoor.transform.position + Vector3.up, $"Ship\n{FormatDistance((airlock.outerDoor.transform.position - view.transform.position).magnitude)}");
             else
                 targetMarker.gameObject.SetActive(false);
         }
@@ -142,16 +156,37 @@ namespace SpaceGame
             fuelBefore = fuel;
         }
 
+        /// <summary>What the pilot can do right now, apart from steering.</summary>
+        string FlightPrompt()
+        {
+            if (tesseract.Inside || ship.Caught || !ship.EnginesOnline) return "";
+            if (ship.gear.Landed) return "[G]  Take off";
+            if (ship.gear.Active) return "";
+            if (!ship.warp.Fast && space.Altitude(ship.Position) < ship.gear.highest) return "[G]  Land";
+            if (ship.warp.Engaged) explainedWarp = true;
+            bool far = mission.Target != null && mission.Target.Distance > VeryFar;
+            return far && !explainedWarp ? "[R]  Warp drive" : "";
+        }
+
+        /// <summary>The second line under the speed.</summary>
+        string Place()
+        {
+            if (tesseract.Inside) return "";
+            if (ship.gear.Landed) return $"\nlanded on {ship.gear.Planet.Label}";
+            float altitude = space.Altitude(ship.Position);
+            return ship.warp.Engaged && altitude > ShowAltitude ? "\nwarp" : altitude < ShowAltitude ? $"\n{FormatDistance(altitude)} above {space.Nearest.Label}" : "";
+        }
+
         void UpdateFlight()
         {
             speed.text =
-                ship.Caught ? $"{ship.Speed:0} m/s\n{(blackHole.Opening > 0.6f ? "caught in orbit" : "falling in")}" :
+                ship.Caught ? $"{FormatSpeed(ship.Speed)}\n{(blackHole.Opening > 0.6f ? "caught in orbit" : "falling in")}" :
                 !ship.EnginesOnline ? "ENGINES OFFLINE\nrepair in the engine room" :
-                ship.Pull >= 1f ? $"{ship.Speed:0} m/s\nblack hole pulls at {ship.Pull:0} m/s" : $"{ship.Speed:0} m/s";
-            speed.color = ship.EnginesOnline && ship.Pull < ship.cruiseSpeed ? Normal : Danger;
+                ship.Pull >= 1f ? $"{FormatSpeed(ship.Speed)}\nblack hole pulls at {FormatSpeed(ship.Pull)}" : FormatSpeed(ship.Speed) + Place();
+            speed.color = ship.EnginesOnline && ship.Pull < blackHole.pullSpeed * 0.3f ? Normal : Danger;
 
-            throttleFill.fillAmount = Mathf.Abs(ship.Throttle);
-            throttleFill.color = ship.Boosting || ship.Throttle < 0f ? Danger : Normal;
+            throttleFill.fillAmount = ship.warp.Fast ? ship.warp.Strength : Mathf.Abs(ship.Throttle);
+            throttleFill.color = ship.warp.Fast || ship.Boosting || ship.Throttle < 0f ? Danger : Normal;
             hullFill.fillAmount = hull.Integrity / 100f;
             hullFill.color = hull.Integrity > 35f ? Normal : Danger;
 
@@ -186,6 +221,19 @@ namespace SpaceGame
         }
 
         public static string FormatDistance(float metres) =>
-            metres >= 1000f ? $"{metres / 1000f:0.0} km" : $"{metres:0} m";
+            metres >= 1e5f ? $"{(metres / 1000f).ToString("#,0", CultureInfo.InvariantCulture)} km" :
+            metres >= 1000f ? $"{metres / 1000f:0.0} km" : $"{Mathf.Max(0f, metres):0} m";
+
+        public static string FormatSpeed(float speed)
+        {
+            FormatSpeed(speed, out string number, out string unit);
+            return $"{number} {unit}";
+        }
+
+        public static void FormatSpeed(float speed, out string number, out string unit)
+        {
+            unit = speed >= 10000f ? "km/s" : "m/s";
+            number = speed < 10000f ? $"{speed:0}" : speed < 1e5f ? $"{speed / 1000f:0.0}" : (speed / 1000f).ToString("#,0", CultureInfo.InvariantCulture);
+        }
     }
 }
