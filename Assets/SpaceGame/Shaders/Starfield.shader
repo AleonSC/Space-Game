@@ -55,6 +55,9 @@ Shader "SpaceGame/Starfield"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                // Unity draws the sky after the planets, and not quite as far away as possible: it would cover
+                // everything that is more than about 100 km away.
+                output.positionCS.z = UNITY_RAW_FAR_CLIP_VALUE * output.positionCS.w;
                 output.direction = input.positionOS.xyz;
                 return output;
             }
