@@ -87,9 +87,13 @@ Beacons Charlie, Delta and Echo are on the planets, under a beam of light. Walk 
 |---|---|
 | 200,000 km | It starts to pull. The speed readout shows how hard. Only the warp drive gets you away. |
 | 70,000 km | Point of no return: you are caught in an orbit that shrinks for about a minute. |
-| 10,000 km | The sky closes to a point behind you, and then there is nothing. |
+| 50,000 km | The gas of the glowing disc drags you along. You skim just above it. |
+| 40,000 km | You sink into the disc: about 10 seconds of burning gas, shaking and roaring. |
+| 27,000 km | You drop out at its inner edge, and the nose turns back to the sky. |
+| 10,000 km | The sky closes to a point ahead of you. |
 
-Out of the dark grows a tesseract: an endless lattice of bookshelves. The ship drifts to a light in about 90 seconds.
+While it closes, a tesseract grows around the ship: an endless lattice of bookshelves. The last point of sky becomes
+a light, and the ship drifts there in about 80 seconds.
 You can also fly around, at a third of the speed, or go outside. The light puts the ship back where it started.
 Beacons, hull and rooms stay as they were.
 
@@ -102,7 +106,7 @@ Beacons, hull and rooms stay as they were.
   landing on **Ship** (`LandingGear`). Mountains, seas and colours are in `Scripts/Planets/PlanetShape.cs`;
   run **Space Game > Redraw Planet Maps** after changing them.
 - Black hole: size, pull and orbit time on **Universe > Black Hole** (`BlackHole`),
-  the look on the **Black Hole** material.
+  the look on the **Black Hole** material. **Disc Thickness** there also sets how high the ship skims.
 - Tesseract: speed and light on **Universe > Tesseract** (its menu has **Enter Now** for testing while playing),
   the look on the **Tesseract** material.
 - New furniture: `Editor/ShipBuilder.Furniture.cs`. Kinds of rooms: `Scripts/Build/RoomPreset.cs`.

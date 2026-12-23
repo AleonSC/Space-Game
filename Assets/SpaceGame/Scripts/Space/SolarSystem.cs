@@ -197,6 +197,18 @@ namespace SpaceGame
             sunLight.color = new Color(sunColor.r * through.r, sunColor.g * through.g, sunColor.b * through.b);
             sunLight.intensity = sunIntensity * daylight * visible;
             RenderSettings.ambientLight = spaceAmbient + Nearest.SkyLight(-Nearest.Body.FromShip, toSun);
+            if (blackHole.Glow > 0f) ShineFromDisc(toSun);
+        }
+
+        /// <summary>Close to the black hole, its glowing disc takes over from the sun.</summary>
+        void ShineFromDisc(Vector3 toSun)
+        {
+            float glow = blackHole.Glow, share = glow / (glow + sunLight.intensity);
+            Vector3 from = Vector3.Slerp(toSun, blackHole.GlowDirection, Mathf.SmoothStep(0f, 1f, share));
+            sunLight.transform.localRotation = Quaternion.LookRotation(-from);
+            sunLight.color = Color.Lerp(sunLight.color, blackHole.discColor, share);
+            sunLight.intensity = Mathf.Lerp(sunLight.intensity, glow, share);
+            RenderSettings.ambientLight += blackHole.discColor * (0.05f * glow + 0.35f * blackHole.Gas);
         }
 
         static Vector4 Linear(Color color) =>

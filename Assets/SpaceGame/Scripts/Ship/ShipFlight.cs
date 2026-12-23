@@ -119,14 +119,14 @@ namespace SpaceGame
 
         public void AllStop() => Throttle = 0f;
 
-        /// <summary>Puts the ship in another place, the right way up and drifting along with the engines idle.</summary>
-        public void Restart(Vector3 position, Vector3 velocity)
+        /// <summary>Puts the ship in another place, drifting along with the engines idle.</summary>
+        public void Restart(Vector3 position, Quaternion rotation, Vector3 velocity)
         {
             Position = position;
             Velocity = velocity;
             flow = drift = velocity;
             AngularVelocity = Vector3.zero;
-            Rotation = Quaternion.identity;
+            Rotation = rotation;
             Throttle = Pull = 0f;
             warp.Stop();
             if (!tesseract.Inside) space.Place(Position);

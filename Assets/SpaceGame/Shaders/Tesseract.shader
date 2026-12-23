@@ -21,6 +21,7 @@ Shader "SpaceGame/Tesseract"
     SubShader
     {
         Tags { "Queue" = "Transparent-10" "RenderType" = "Transparent" "IgnoreProjector" = "True" "RenderPipeline" = "UniversalPipeline" }
+        Blend One OneMinusSrcAlpha
         Cull Front
         ZWrite Off
 
@@ -53,7 +54,8 @@ Shader "SpaceGame/Tesseract"
             float4x4 _TesseractFrame; // world space to the space of the lattice
             float4 _TesseractShip;    // where the ship is in the lattice (xyz) and how far it reaches (w)
             float4 _TesseractWayOut;  // where the light is in the lattice
-            float4 _TesseractState;   // x: how visible it all is, y: the lattice starts at this z
+            float4 _TesseractState;   // x: how visible it all is, y: the lattice starts at this z,
+                                      // z: 1 when nothing else is left behind it
 
             struct Varyings
             {
@@ -245,7 +247,7 @@ Shader "SpaceGame/Tesseract"
                 float hidden = travelled < distanceOut ? 1.0 - through : 0.0;
                 light += _WayOutColor.rgb * ((core / (spread + core) * 7.0 + 0.10 * exp(-spread * 14.0)) * (1.0 - 0.8 * hidden));
 
-                return float4(light * _TesseractState.x, 1.0);
+                return float4(light * _TesseractState.x, lerp((1.0 - through) * _TesseractState.x, 1.0, _TesseractState.z));
             }
             ENDHLSL
         }

@@ -180,7 +180,8 @@ namespace SpaceGame
         void UpdateFlight()
         {
             speed.text =
-                ship.Caught ? $"{FormatSpeed(ship.Speed)}\n{(blackHole.Opening > 0.6f ? "caught in orbit" : "falling in")}" :
+                ship.Caught && tesseract.Arriving > 0f ? "falling in" :
+                ship.Caught ? $"{FormatSpeed(ship.Speed)}\n{(blackHole.Gas > 0.35f ? "inside the disc" : blackHole.Opening > 0.6f ? "caught in orbit" : "falling in")}" :
                 !ship.EnginesOnline ? "ENGINES OFFLINE\nrepair in the engine room" :
                 ship.Pull >= 1f ? $"{FormatSpeed(ship.Speed)}\nblack hole pulls at {FormatSpeed(ship.Pull)}" : FormatSpeed(ship.Speed) + Place();
             speed.color = ship.EnginesOnline && ship.Pull < blackHole.pullSpeed * 0.3f ? Normal : Danger;

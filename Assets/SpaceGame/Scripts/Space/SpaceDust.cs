@@ -7,6 +7,8 @@ namespace SpaceGame
     public class SpaceDust : MonoBehaviour
     {
         public ShipFlight ship;
+        public BlackHole blackHole;
+        public Tesseract tesseract;
         public int count = 350;
         public float range = 70f;
         public float clearRadius = 9f;
@@ -16,6 +18,8 @@ namespace SpaceGame
         [Tooltip("In warp they are only drawn as if the ship was this fast (m/s).")]
         public float topSpeed = 900f;
         public Color color = new Color(0.65f, 0.8f, 1f, 1f);
+        [Tooltip("In the glowing gas around the black hole.")]
+        public Color emberColor = new Color(1f, 0.62f, 0.25f, 1f);
 
         Mesh mesh;
         Vector3[] offsets;
@@ -49,6 +53,12 @@ namespace SpaceGame
         void LateUpdate()
         {
             Vector3 velocity = Vector3.ClampMagnitude(ship.Velocity, topSpeed);
+            float gas = blackHole.Gas;
+            velocity = Vector3.Lerp(velocity, blackHole.Wind * -2f, gas); // embers go with the gas, but faster
+            Color bright = Color.Lerp(color, emberColor, gas);
+            // Fades on the way into the tesseract, where everything moves slowly
+            float shown = tesseract.Inside ? Mathf.Clamp01(tesseract.InsideFor / 3f) : 1f - tesseract.Arriving;
+            if (!tesseract.Inside) velocity *= shown;
             Vector3 travelled = velocity * Time.deltaTime;
             Quaternion toShip = Quaternion.Inverse(ship.Rotation);
             // Never shorter than a few centimetres, so specks stay visible when drifting.
@@ -69,7 +79,7 @@ namespace SpaceGame
 
                 vertices[i * 2] = point;
                 vertices[i * 2 + 1] = point + streak;
-                colors[i * 2] = color * alpha;
+                colors[i * 2] = bright * (alpha * shown);
                 colors[i * 2 + 1] = Color.clear;
             }
 

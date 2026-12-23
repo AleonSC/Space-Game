@@ -173,6 +173,7 @@ namespace SpaceGame.EditorTools
 
             Ball(body.transform, "Lens", Hole.horizon * LensRadius, assets.blackHole);
             assets.blackHole.SetFloat("_LensRadius", LensRadius);
+            Hole.look = assets.blackHole;
             return body;
         }
 

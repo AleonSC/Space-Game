@@ -4,8 +4,9 @@ using UnityEngine;
 namespace SpaceGame
 {
     /// <summary>
-    /// Where the ship ends up when it falls into the black hole. Out of the dark, an endless lattice of bookcases
-    /// grows around it. The ship drifts through to a light, and through the light back to where the game started.
+    /// Where the ship ends up when it falls into the black hole. While the sky still closes, an endless lattice of
+    /// bookcases grows out of the dark around it, and the last point of sky turns into a light. The ship drifts
+    /// through the lattice to that light, and through the light back to where the game started.
     /// Lives directly under the Universe object. Everything else in there is gone for as long as the ship is inside.
     /// </summary>
     [DefaultExecutionOrder(50)] // after the ship has moved
@@ -32,6 +33,8 @@ namespace SpaceGame
         [Tooltip("The first lines appear this far ahead (m).")]
         public float firstLines = 260f;
         public float revealSeconds = 9f;
+        [Tooltip("How much of the sky is left when it starts, from 0 to 1.")]
+        [Range(0f, 0.6f)] public float startsAtOpening = 0.55f;
         [Tooltip("How fast the lattice then closes in behind the ship (m/s).")]
         public float growSpeed = 60f;
 
@@ -47,18 +50,26 @@ namespace SpaceGame
 
         [Header("Light on the ship")]
         public Color lightColor = new Color(1f, 0.80f, 0.58f);
-        public float lightIntensity = 1.7f;
+        public float lightIntensity = 1.4f;
         public Color ambientColor = new Color(0.42f, 0.33f, 0.25f);
 
         public bool Inside { get; private set; }
         /// <summary>0 is a clear view, 1 is a white screen.</summary>
         public float Whiteout { get; private set; }
+        /// <summary>Goes from 0 to 1 while the last of the sky closes and the lattice takes its place.</summary>
+        public float Arriving { get; private set; }
+        /// <summary>Seconds since the sky closed.</summary>
+        public float InsideFor { get; private set; }
 
         readonly List<GameObject> gone = new List<GameObject>();
         Color spaceAmbient;
         NavPoint targetBefore;
         float time, whiteTime;
-        bool greeted, signalLost;
+        bool greeted, signalLost, approached;
+
+        // The ship in the space of the lattice. Before the sky has closed, the ship is still somewhere else as well.
+        Vector3 place;
+        Quaternion attitude, toLattice; // from universe space
 
         void Awake() => spaceAmbient = RenderSettings.ambientLight;
 
@@ -78,6 +89,43 @@ namespace SpaceGame
             mission.Target = null;
         }
 
+        /// <summary>
+        /// Call it every frame while the last of the sky closes. The lattice lies so that its way out is
+        /// where the last of the sky is.
+        /// </summary>
+        /// <param name="outward">The middle of the last of the sky, in universe space.</param>
+        public void Approach(float opening, Vector3 outward)
+        {
+            if (Inside || opening > startsAtOpening) return;
+            approached = true;
+            if (Arriving <= 0f)
+            {
+                time = whiteTime = 0f;
+                place = arrival;
+                // The nose turns towards the last of the sky. After that the lattice is upright for the pilot.
+                Quaternion turned = Quaternion.FromToRotation(ship.Rotation * Vector3.forward, outward) * ship.Rotation;
+                toLattice = Quaternion.Inverse(turned);
+                LoseSignal();
+                Appear();
+            }
+            Arriving = Mathf.Max(Arriving, Mathf.InverseLerp(startsAtOpening, 0f, opening), 0.0001f);
+            toLattice = Quaternion.FromToRotation(toLattice * outward, Vector3.forward) * toLattice;
+        }
+
+        void Appear()
+        {
+            view.SetActive(true);
+            music.volume = 0f;
+            music.Play();
+        }
+
+        void Disappear()
+        {
+            Arriving = 0f;
+            view.SetActive(false);
+            music.Stop();
+        }
+
         /// <summary>Takes the ship inside. Also in the component's menu in the inspector, for testing.</summary>
         [ContextMenu("Enter Now")]
         public void Enter()
@@ -85,7 +133,17 @@ namespace SpaceGame
             if (!Application.isPlaying || Inside) return;
             Inside = true;
             greeted = false;
-            time = whiteTime = 0f;
+            InsideFor = 0f;
+            if (Arriving <= 0f)
+            {
+                // Without falling in first
+                time = whiteTime = 0f;
+                place = arrival;
+                attitude = Quaternion.identity;
+                Appear();
+            }
+            else attitude = (toLattice * ship.Rotation).normalized;
+            Arriving = 1f;
 
             foreach (Transform thing in transform.parent)
             {
@@ -94,25 +152,21 @@ namespace SpaceGame
             }
             foreach (GameObject thing in gone) thing.SetActive(false);
 
-            // It is dark, so nobody sees the ship turn to face the light.
-            ship.Restart(arrival, Vector3.forward * arrivalSpeed);
+            // The view does not change: the lattice already looks like this from here.
+            ship.Restart(place, attitude, Flow(place));
             wayOut.gameObject.SetActive(true);
             LoseSignal();
             mission.Target = wayOut;
-            view.SetActive(true);
-            music.volume = 0f;
-            music.Play();
         }
 
         void Leave()
         {
             Inside = false;
-            view.SetActive(false);
+            Disappear();
             wayOut.gameObject.SetActive(false);
-            music.Stop();
 
             space.GoToStart();
-            ship.Restart(Vector3.zero, Vector3.zero);
+            ship.Restart(Vector3.zero, Quaternion.identity, Vector3.zero);
             foreach (GameObject thing in gone) thing.SetActive(true);
             gone.Clear();
             mission.Target = targetBefore;
@@ -127,11 +181,27 @@ namespace SpaceGame
             if (!Inside)
             {
                 Whiteout = Mathf.MoveTowards(Whiteout, 0f, dt / 3f);
+                if (Arriving <= 0f) return;
+                if (!approached)
+                {
+                    Disappear(); // the ship is not falling any more
+                    signalLost = false;
+                    mission.Target = targetBefore;
+                    return;
+                }
+                approached = false;
+                time += dt;
+                place += Flow(place) * dt;
+                attitude = toLattice * ship.Rotation;
+                music.volume = 0.55f * Reveal;
+                Draw();
                 return;
             }
 
             time += dt;
-            float reveal = Mathf.SmoothStep(0f, 1f, time / revealSeconds);
+            InsideFor += dt;
+            place = ship.Position;
+            attitude = ship.Rotation;
             if (!greeted && ship.Position.z > firstLines * 0.75f)
             {
                 greeted = true;
@@ -148,27 +218,49 @@ namespace SpaceGame
                 return;
             }
 
-            sun.color = lightColor;
-            sun.intensity = lightIntensity * reveal;
-            RenderSettings.ambientLight = Color.Lerp(spaceAmbient, ambientColor, reveal);
-            music.volume = 0.55f * reveal * (1f - Whiteout * 0.7f);
-            Draw(reveal);
+            music.volume = 0.55f * Reveal * (1f - Whiteout * 0.7f);
+            Draw();
         }
 
-        void Draw(float reveal)
+        float Reveal => Mathf.SmoothStep(0f, 1f, time / revealSeconds);
+
+        /// <summary>The light of the lattice takes over from the light outside.</summary>
+        void LateUpdate()
+        {
+            if (Arriving <= 0f) return;
+            float reveal = Reveal;
+            Vector3 toLight = (wayOut.transform.localPosition - place).normalized + Vector3.up * 2.5f;
+            if (Inside)
+            {
+                sun.transform.localRotation = Quaternion.LookRotation(-toLight);
+                sun.color = lightColor;
+                sun.intensity = lightIntensity * reveal;
+                RenderSettings.ambientLight = Color.Lerp(spaceAmbient, ambientColor, reveal);
+                return;
+            }
+            // SolarSystem has just set the sun
+            float share = reveal * lightIntensity / (reveal * lightIntensity + sun.intensity + 0.0001f);
+            Vector3 from = Vector3.Slerp(sun.transform.localRotation * Vector3.back, Quaternion.Inverse(toLattice) * toLight.normalized, share);
+            sun.transform.localRotation = Quaternion.LookRotation(-from);
+            sun.color = Color.Lerp(sun.color, lightColor, share);
+            sun.intensity = Mathf.Lerp(sun.intensity, lightIntensity, reveal);
+            RenderSettings.ambientLight = Color.Lerp(RenderSettings.ambientLight, ambientColor, reveal);
+        }
+
+        void Draw()
         {
             // Added rooms make the ship longer to the back and wider to both sides.
-            Vector3 middle = ship.Position + ship.Rotation * new Vector3(0f, 1f, -1.5f - ship.AddedLength * 0.5f);
+            Vector3 middle = place + attitude * new Vector3(0f, 1f, -1.5f - ship.AddedLength * 0.5f);
             Vector4 room = middle;
             room.w = 9f + Mathf.Max(ship.AddedLength * 0.5f, ship.AddedWidth);
 
             // First the lattice starts ahead of the ship. Once the ship is in, it grows on behind it.
             float start = firstLines - Mathf.Max(0f, time - firstLines / arrivalSpeed) * growSpeed;
 
-            Shader.SetGlobalMatrix(Frame, ship.universe.worldToLocalMatrix);
+            Shader.SetGlobalMatrix(Frame, Matrix4x4.TRS(place, attitude, Vector3.one));
             Shader.SetGlobalVector(Ship, room);
             Shader.SetGlobalVector(WayOut, wayOut.transform.localPosition);
-            Shader.SetGlobalVector(State, new Vector4(reveal, start, 0f, 0f));
+            Shader.SetGlobalVector(State, new Vector4(Reveal, start, Inside ? 1f : 0f, 0f));
         }
     }
 }

@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "7";
+        const string Version = "8";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -99,7 +99,10 @@ namespace SpaceGame.EditorTools
 
             var dustObject = new GameObject("Space Dust", typeof(MeshFilter), typeof(MeshRenderer));
             dustObject.GetComponent<MeshRenderer>().sharedMaterial = assets.dust;
-            dustObject.AddComponent<SpaceDust>().ship = ship.Flight;
+            var dust = dustObject.AddComponent<SpaceDust>();
+            dust.ship = ship.Flight;
+            dust.blackHole = space.Hole;
+            dust.tesseract = space.Tesseract;
 
             Hud hud = HudBuilder.Build();
             var game = new GameObject("Game", typeof(GameSession));
@@ -146,6 +149,7 @@ namespace SpaceGame.EditorTools
             space.Hole.cameraRig = rig;
             space.Hole.hud = hud;
             space.Hole.rumble = Loop(space.Hole.gameObject, "Audio/rumble_loop.wav", 0f);
+            space.Hole.roar = Loop(space.Hole.gameObject, "Audio/disc_loop.wav", 0f);
             space.Hole.tesseract = space.Tesseract;
             hud.blackHole = space.Hole;
 
