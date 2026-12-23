@@ -31,6 +31,7 @@ namespace SpaceGame
         public Transform universe;
         public ShipHull hull;
         public BlackHole blackHole;
+        public Tesseract tesseract;
 
         [Header("Speed (m/s)")]
         public float cruiseSpeed = 120f;
@@ -69,7 +70,8 @@ namespace SpaceGame
         public bool Boosting { get; private set; }
 
         public float Speed => Velocity.magnitude;
-        public bool AtRest => Speed < 0.5f && Mathf.Abs(Throttle) < 0.01f;
+        /// <summary>Not moving, or just drifting along inside the tesseract.</summary>
+        public bool AtRest => (Velocity - drift).magnitude < 0.5f && Mathf.Abs(Throttle) < 0.01f;
         /// <summary>How fast the black hole draws the ship in, in m/s.</summary>
         public float Pull { get; private set; }
         /// <summary>In orbit around the black hole, for good.</summary>
@@ -80,6 +82,7 @@ namespace SpaceGame
         public float AddedWidth { get; private set; }
 
         HullSpan[] spans;
+        Vector3 drift;
 
         void Awake()
         {
@@ -108,10 +111,12 @@ namespace SpaceGame
 
         public void AllStop() => Throttle = 0f;
 
-        /// <summary>Puts the ship back where the game started.</summary>
-        public void Restart()
+        /// <summary>Puts the ship in another place, the right way up and with the engines idle.</summary>
+        public void Restart(Vector3 position, Vector3 velocity)
         {
-            Position = Velocity = AngularVelocity = Vector3.zero;
+            Position = position;
+            Velocity = velocity;
+            AngularVelocity = drift = Vector3.zero;
             Rotation = Quaternion.identity;
             Throttle = Pull = 0f;
             ApplyPose();
@@ -153,17 +158,20 @@ namespace SpaceGame
 
         void Fly(float dt)
         {
-            Vector3 flow = blackHole != null ? blackHole.Flow(Position) : Vector3.zero;
-            Pull = flow.magnitude;
+            bool inside = tesseract != null && tesseract.Inside;
+            Vector3 flow = inside ? tesseract.Flow(Position) : blackHole != null ? blackHole.Flow(Position) : Vector3.zero;
+            float power = inside ? tesseract.enginePower : 1f;
+            drift = inside ? flow : Vector3.zero;
+            Pull = inside ? 0f : flow.magnitude;
 
             // Flight assist: thrusters steer the velocity towards where the ship points.
             float forward = Boosting ? boostSpeed : Throttle * cruiseSpeed;
             var wanted = new Vector3(controls.strafe.x * strafeSpeed, controls.strafe.y * strafeSpeed, forward);
             bool fast = Boosting || Speed > cruiseSpeed * 1.05f;
             float thrust = fast ? boostAcceleration : acceleration;
-            Velocity = Vector3.MoveTowards(Velocity, flow + Rotation * wanted, thrust * dt);
+            Velocity = Vector3.MoveTowards(Velocity, flow + Rotation * wanted * power, thrust * dt);
             Position += Velocity * dt;
-            if (blackHole != null) blackHole.Catch(Position, Velocity);
+            if (blackHole != null && !inside) blackHole.Catch(Position, Velocity);
         }
 
         void Collide()

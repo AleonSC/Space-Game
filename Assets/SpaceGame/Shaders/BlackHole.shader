@@ -94,6 +94,9 @@ Shader "SpaceGame/Black Hole"
             float4x4 _LensedPlanets[3];
             float4x4 _LensedRings;
 
+            // Global, set by BlackHole.cs. 0 is far away. At 1 the ship is at the horizon and all of the sky is gone.
+            float _HoleDepth;
+
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
@@ -148,7 +151,7 @@ Shader "SpaceGame/Black Hole"
                 float speed = sqrt(0.5 / max(radius - 1.0, 1.0));
                 float shift = sqrt(1.0 - speed * speed) / (1.0 + speed * dot(motion, direction));
 
-                float heat = pow(_DiscInner / radius, 0.9) * shift;
+                float heat = pow(abs(_DiscInner / radius), 0.9) * shift;
                 float3 color = lerp(_DiscCool.rgb, _DiscHot.rgb, saturate(heat * 1.15 - 0.25));
                 float detail = lerp(0.15, 1.7, streaks * streaks * (3.0 - 2.0 * streaks));
                 float strength = heat * heat * shift * detail * _DiscBrightness;
@@ -208,7 +211,13 @@ Shader "SpaceGame/Black Hole"
             float4 Frag(Varyings input) : SV_Target
             {
                 float3 eye = TransformWorldToObject(_WorldSpaceCameraPos) * _LensRadius;
-                float3 ray = TransformWorldToObjectDir(input.positionWS - _WorldSpaceCameraPos);
+                float3 straight = TransformWorldToObjectDir(input.positionWS - _WorldSpaceCameraPos);
+                if (_HoleDepth > 0.998) return float4(0.0, 0.0, 0.0, 1.0);
+
+                // Close to the horizon the light from outside comes in from straight above, in an ever narrower beam.
+                float3 up = normalize(eye);
+                float3 ray = normalize(straight - up * (dot(straight, up) * _HoleDepth));
+                eye *= max(1.0, 1.05 / length(eye));
                 float rayPixel = max(length(ddx(ray)), length(ddy(ray)));
 
                 // Start where the ray enters the sphere, or at the eye if that is inside.
@@ -270,7 +279,7 @@ Shader "SpaceGame/Black Hole"
                 light += _DiscHot.rgb * (ring * ring * _RingGlow * unhidden);
 
                 float3 direction = normalize(velocity);
-                float bending = length(direction - ray);
+                float bending = length(direction - straight);
                 float3 directionWS = TransformObjectToWorldDir(direction);
                 float3 from = TransformObjectToWorld(position / _LensRadius);
                 float3 skyDirection = SkyDirection(directionWS);
@@ -287,8 +296,8 @@ Shader "SpaceGame/Black Hole"
                 AddRings(from, directionWS, nearest, behind);
 
                 // Where light is hardly bent, leave what is already on the screen.
-                float cover = max(smoothstep(0.0005, 0.003, bending), 1.0 - through);
-                return float4(light + behind * through, cover);
+                float cover = max(smoothstep(0.0005, 0.003, bending), max(1.0 - through, saturate(_HoleDepth * 20.0)));
+                return float4((light + behind * through) * saturate((1.0 - _HoleDepth) * 25.0), cover);
             }
             ENDHLSL
         }

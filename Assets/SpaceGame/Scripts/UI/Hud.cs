@@ -16,6 +16,7 @@ namespace SpaceGame
         public Mission mission;
         public BuildMode building;
         public BlackHole blackHole;
+        public Tesseract tesseract;
         public Camera view;
 
         [Header("On foot")]
@@ -93,7 +94,9 @@ namespace SpaceGame
             catalogue.text = building.Catalogue;
             flightPanel.SetActive(flying);
             suitPanel.SetActive(outside);
-            blackout.color = new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, Mathf.Max(spacewalk.Blackout, blackHole.Blackout)));
+            blackout.color = tesseract.Whiteout > 0f
+                ? new Color(1f, 0.97f, 0.91f, Mathf.SmoothStep(0f, 1f, tesseract.Whiteout))
+                : new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, spacewalk.Blackout));
 
             if (GameInput.HelpPressed) showHelp = !showHelp;
             help.text = !showHelp ? "" : flying ? FlightHelp : outside ? SuitHelp : planning ? PlanHelp : decorating ? BuildHelp : FootHelp;
@@ -142,7 +145,7 @@ namespace SpaceGame
         void UpdateFlight()
         {
             speed.text =
-                ship.Caught ? $"{ship.Speed:0} m/s\ncaught in orbit" :
+                ship.Caught ? $"{ship.Speed:0} m/s\n{(blackHole.Opening > 0.6f ? "caught in orbit" : "falling in")}" :
                 !ship.EnginesOnline ? "ENGINES OFFLINE\nrepair in the engine room" :
                 ship.Pull >= 1f ? $"{ship.Speed:0} m/s\nblack hole pulls at {ship.Pull:0} m/s" : $"{ship.Speed:0} m/s";
             speed.color = ship.EnginesOnline && ship.Pull < ship.cruiseSpeed ? Normal : Danger;

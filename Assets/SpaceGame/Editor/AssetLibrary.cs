@@ -17,7 +17,7 @@ namespace SpaceGame.EditorTools
         // Ship exterior
         public readonly Material hull, hullDark, hullAccent, engineGlow, exhaust, glass, tetherGlow, tetherLine;
         // Space
-        public readonly Material rock, planet, moon, gasGiant, planetAir, giantAir, rings, beaconGlow, reactor, dust, sky, blackHole;
+        public readonly Material rock, planet, moon, gasGiant, planetAir, giantAir, rings, beaconGlow, reactor, dust, sky, blackHole, tesseract;
         public readonly Material ufoHull, ufoRim, ufoDome, ufoGlow;
         // Furniture and colours to choose from in build mode
         public readonly Material leaf, soil, water, lampGlow, growGlow, picture, hologram, ghost, blockedGhost;
@@ -70,6 +70,8 @@ namespace SpaceGame.EditorTools
             sky = Custom("Sky", "SpaceGame/Starfield");
             blackHole = Lens("Black Hole", new[] { planet, moon, gasGiant }, new[] { planetAir, null, giantAir }, rings);
             rings.renderQueue = blackHole.renderQueue; // so whichever is closer is drawn last
+            tesseract = Custom("Tesseract", "SpaceGame/Tesseract");
+            tesseract.SetTexture("_Books", Load<Texture2D>("Textures/Books.png"));
 
             leaf = Lit("Leaf", new Color(0.16f, 0.42f, 0.13f), 0f, 0.35f);
             soil = Lit("Soil", new Color(0.13f, 0.08f, 0.05f), 0f, 0.05f);

@@ -15,7 +15,7 @@ namespace SpaceGame
 
         public int Recovered { get; private set; }
         public int Total => beacons.Length;
-        public NavPoint Target { get; private set; }
+        public NavPoint Target { get; set; }
 
         void OnEnable()
         {

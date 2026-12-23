@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "5";
+        const string Version = "6";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -128,7 +128,17 @@ namespace SpaceGame.EditorTools
             space.Hole.cameraRig = rig;
             space.Hole.hud = hud;
             space.Hole.rumble = Loop(space.Hole.gameObject, "Audio/rumble_loop.wav", 0f);
+            space.Hole.sun = space.Sun;
+            space.Hole.tesseract = space.Tesseract;
             hud.blackHole = space.Hole;
+
+            ship.Flight.tesseract = space.Tesseract;
+            space.Tesseract.ship = ship.Flight;
+            space.Tesseract.mission = mission;
+            space.Tesseract.hud = hud;
+            space.Tesseract.sun = space.Sun;
+            space.Tesseract.music = Loop(space.Tesseract.gameObject, "Audio/tesseract_loop.wav", 0f);
+            hud.tesseract = space.Tesseract;
 
             DeckPlan deckPlan = HudBuilder.BuildDeckPlan(hud);
             deckPlan.structure = ship.Structure;
@@ -238,7 +248,7 @@ namespace SpaceGame.EditorTools
             camera.clearFlags = CameraClearFlags.Skybox;
             camera.fieldOfView = 68f;
             camera.nearClipPlane = 0.05f;
-            camera.farClipPlane = 80000f;
+            camera.farClipPlane = 150000f;
             camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             return rig;
         }

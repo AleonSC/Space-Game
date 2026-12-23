@@ -14,7 +14,7 @@ namespace SpaceGame.EditorTools
         static readonly Vector3 PlanetPosition = new Vector3(3600f, -900f, 7600f);
         static readonly Vector3 MoonPosition = new Vector3(-3300f, 700f, 5200f);
         static readonly Vector3 GiantPosition = new Vector3(-19000f, 5200f, 26000f);
-        static readonly Vector3 HolePosition = new Vector3(9000f, 11000f, 43000f);
+        static readonly Vector3 HolePosition = new Vector3(14900f, 18200f, 71200f);
         static readonly Vector3 StationPosition = new Vector3(420f, 30f, 1100f);
         static readonly Vector3 FieldPosition = new Vector3(-700f, 60f, 2600f);
 
@@ -27,6 +27,7 @@ namespace SpaceGame.EditorTools
         public Light Sun { get; private set; }
         public Ufo Ufo { get; private set; }
         public BlackHole Hole { get; private set; }
+        public Tesseract Tesseract { get; private set; }
         public Beacon[] Beacons => beacons.ToArray();
 
         public SpaceBuilder(AssetLibrary assets)
@@ -44,6 +45,7 @@ namespace SpaceGame.EditorTools
             Transform goliath = BuildPlanet("Goliath", GiantPosition, 6500f, assets.gasGiant, assets.giantAir, 0.15f);
             Transform rings = BuildRings();
             BuildBlackHole(new[] { thalassa, cinder, goliath }, rings);
+            BuildTesseract();
             BuildStation();
             BuildAsteroids();
             BuildUfo();
@@ -128,6 +130,23 @@ namespace SpaceGame.EditorTools
             var view = lens.gameObject.AddComponent<BlackHoleLens>();
             view.planets = planets;
             view.rings = rings;
+        }
+
+        void BuildTesseract()
+        {
+            Transform holder = ShipBuilder.Child(Root, "Tesseract");
+            Tesseract = holder.gameObject.AddComponent<Tesseract>();
+            Transform light = ShipBuilder.Child(holder, "Way Out");
+            light.localPosition = Tesseract.arrival + new Vector3(0f, 0f, 1500f);
+            Nav(light, "The light", 0f);
+            light.gameObject.SetActive(false);
+            Tesseract.wayOut = light.GetComponent<NavPoint>();
+
+            // Not under the universe, because it stays around the ship
+            Transform view = Ball(null, "Tesseract View", 1000f, assets.tesseract);
+            view.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            view.gameObject.SetActive(false);
+            Tesseract.view = view.gameObject;
         }
 
         void BuildAsteroids()
