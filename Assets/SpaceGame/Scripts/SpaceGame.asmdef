@@ -1,0 +1,6 @@
+{
+    "name": "SpaceGame",
+    "rootNamespace": "SpaceGame",
+    "references": ["Unity.InputSystem", "UnityEngine.UI"],
+    "autoReferenced": true
+}

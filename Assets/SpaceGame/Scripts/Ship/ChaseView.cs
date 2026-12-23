@@ -1,0 +1,30 @@
+using UnityEngine;
+
+namespace SpaceGame
+{
+    /// <summary>Third-person anchor behind the ship. Swings with turns so the ship visibly banks.</summary>
+    public class ChaseView : MonoBehaviour
+    {
+        public ShipFlight ship;
+        public Transform viewPoint;
+        public float distance = 19f;
+        public float boostPullback = 5f;
+        public float swing = 0.22f;
+
+        [System.NonSerialized] public Vector2 lookAngles;
+
+        Vector3 lag;
+        float pullback;
+
+        void LateUpdate()
+        {
+            float smoothing = 1f - Mathf.Exp(-4f * Time.deltaTime);
+            lag = Vector3.Lerp(lag, -ship.AngularVelocity * swing, smoothing);
+            pullback = Mathf.Lerp(pullback, ship.Boosting ? boostPullback : 0f, smoothing);
+
+            transform.localRotation =
+                Quaternion.Euler(lag) * Quaternion.Euler(lookAngles.y, lookAngles.x, 0f);
+            viewPoint.localPosition = new Vector3(0f, 3.2f, -(distance + pullback));
+        }
+    }
+}

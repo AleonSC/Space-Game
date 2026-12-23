@@ -1,0 +1,12 @@
+{
+    "name": "SpaceGame.Editor",
+    "rootNamespace": "SpaceGame.EditorTools",
+    "references": [
+        "SpaceGame",
+        "UnityEngine.UI",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

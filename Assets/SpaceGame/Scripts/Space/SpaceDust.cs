@@ -1,0 +1,80 @@
+using UnityEngine;
+
+namespace SpaceGame
+{
+    /// <summary>Specks drifting past the ship, stretched into streaks at speed. Gives a sense of motion in empty space.</summary>
+    [RequireComponent(typeof(MeshFilter))]
+    public class SpaceDust : MonoBehaviour
+    {
+        public ShipFlight ship;
+        public int count = 350;
+        public float range = 70f;
+        public float clearRadius = 9f;
+        public float streakSeconds = 0.035f;
+        public Color color = new Color(0.65f, 0.8f, 1f, 1f);
+
+        Mesh mesh;
+        Vector3[] offsets;
+        Vector3[] vertices;
+        Color[] colors;
+
+        void Awake()
+        {
+            offsets = new Vector3[count];
+            vertices = new Vector3[count * 2];
+            colors = new Color[count * 2];
+            var indices = new int[count * 2];
+            for (int i = 0; i < count; i++)
+            {
+                offsets[i] = new Vector3(Random.Range(-range, range), Random.Range(-range, range), Random.Range(-range, range));
+                indices[i * 2] = i * 2;
+                indices[i * 2 + 1] = i * 2 + 1;
+            }
+
+            mesh = new Mesh { name = "Space Dust" };
+            mesh.MarkDynamic();
+            mesh.vertices = vertices;
+            mesh.colors = colors;
+            mesh.SetIndices(indices, MeshTopology.Lines, 0);
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * (range * 4f));
+            GetComponent<MeshFilter>().sharedMesh = mesh;
+        }
+
+        void OnDestroy() => Destroy(mesh);
+
+        void LateUpdate()
+        {
+            Vector3 travelled = ship.Velocity * Time.deltaTime;
+            Quaternion toShip = Quaternion.Inverse(ship.Rotation);
+            // Never shorter than a few centimetres, so specks stay visible when drifting.
+            Vector3 streak = toShip * ship.Velocity * streakSeconds + new Vector3(0f, 0f, 0.05f);
+
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 offset = offsets[i] - travelled;
+                offset.x = Wrap(offset.x);
+                offset.y = Wrap(offset.y);
+                offset.z = Wrap(offset.z);
+                offsets[i] = offset;
+
+                Vector3 point = toShip * offset;
+                float distance = point.magnitude;
+                float alpha = Mathf.InverseLerp(range, range * 0.5f, distance);
+                if (InsideShip(point) || InsideShip(point + streak)) alpha = 0f;
+
+                vertices[i * 2] = point;
+                vertices[i * 2 + 1] = point + streak;
+                colors[i * 2] = color * alpha;
+                colors[i * 2 + 1] = Color.clear;
+            }
+
+            mesh.vertices = vertices;
+            mesh.colors = colors;
+        }
+
+        float Wrap(float value) => Mathf.Repeat(value + range, range * 2f) - range;
+
+        bool InsideShip(Vector3 point) =>
+            Mathf.Abs(point.x) < clearRadius && Mathf.Abs(point.y) < 4f && Mathf.Abs(point.z) < clearRadius + 3f;
+    }
+}

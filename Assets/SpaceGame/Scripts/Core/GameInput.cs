@@ -1,0 +1,106 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace SpaceGame
+{
+    /// <summary>All player input in one place. Keyboard + mouse and gamepad.</summary>
+    public static class GameInput
+    {
+        const float MouseSensitivity = 0.08f;   // degrees per pixel
+        const float StickLookSpeed = 160f;      // degrees per second
+
+        static InputActionMap map;
+        static InputAction move, lookMouse, lookStick, sprint, jump, interact;
+        static InputAction steerStick, throttle, strafeX, strafeY, roll, boost, allStop, freeLook, view, nextTarget;
+        static InputAction pause, help;
+        static int interactConsumedFrame;
+
+        // On foot
+        public static Vector2 Move => move.ReadValue<Vector2>();
+        /// <summary>Look rotation for this frame, in degrees.</summary>
+        public static Vector2 Look =>
+            lookMouse.ReadValue<Vector2>() * MouseSensitivity +
+            lookStick.ReadValue<Vector2>() * (StickLookSpeed * Time.deltaTime);
+        public static bool Sprint => sprint.IsPressed();
+        public static bool JumpPressed => jump.WasPressedThisFrame();
+
+        // Piloting
+        public static Vector2 MouseDelta => lookMouse.ReadValue<Vector2>();
+        public static Vector2 SteerStick => steerStick.ReadValue<Vector2>();
+        public static float ThrottleChange => throttle.ReadValue<float>();
+        public static Vector2 Strafe => new Vector2(strafeX.ReadValue<float>(), strafeY.ReadValue<float>());
+        public static float Roll => roll.ReadValue<float>();
+        public static bool Boost => boost.IsPressed();
+        public static bool AllStopPressed => allStop.WasPressedThisFrame();
+        public static bool FreeLook => freeLook.IsPressed();
+        public static bool ViewPressed => view.WasPressedThisFrame();
+        public static bool NextTargetPressed => nextTarget.WasPressedThisFrame();
+
+        // General
+        public static bool PausePressed => pause.WasPressedThisFrame();
+        public static bool HelpPressed => help.WasPressedThisFrame();
+
+        /// <summary>
+        /// True once per press. Consuming stops the press that sits you down from also standing you up.
+        /// </summary>
+        public static bool ConsumeInteract()
+        {
+            if (interactConsumedFrame == Time.frameCount || !interact.WasPressedThisFrame()) return false;
+            interactConsumedFrame = Time.frameCount;
+            return true;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Initialize()
+        {
+            map?.Disable();
+            map = new InputActionMap("Game");
+            interactConsumedFrame = -1;
+
+            move = map.AddAction("Move", InputActionType.Value);
+            move.AddCompositeBinding("2DVector")
+                .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
+                .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
+            move.AddBinding("<Gamepad>/leftStick");
+
+            lookMouse = map.AddAction("Look Mouse", InputActionType.Value, "<Mouse>/delta");
+            lookStick = map.AddAction("Look Stick", InputActionType.Value, "<Gamepad>/rightStick");
+            sprint = Button("Sprint", "<Keyboard>/leftShift", "<Gamepad>/leftStickPress");
+            jump = Button("Jump", "<Keyboard>/space", "<Gamepad>/buttonSouth");
+            interact = Button("Interact", "<Keyboard>/f", "<Gamepad>/buttonWest");
+
+            steerStick = map.AddAction("Steer", InputActionType.Value, "<Gamepad>/leftStick");
+            throttle = Axis("Throttle", "<Keyboard>/s", "<Keyboard>/w", "<Gamepad>/leftTrigger", "<Gamepad>/rightTrigger");
+            strafeX = Axis("Strafe X", "<Keyboard>/a", "<Keyboard>/d", "<Gamepad>/dpad/left", "<Gamepad>/dpad/right");
+            strafeY = Axis("Strafe Y", "<Keyboard>/leftCtrl", "<Keyboard>/space", "<Gamepad>/dpad/down", "<Gamepad>/dpad/up");
+            roll = Axis("Roll", "<Keyboard>/q", "<Keyboard>/e", "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder");
+            boost = Button("Boost", "<Keyboard>/leftShift", "<Gamepad>/buttonSouth");
+            allStop = Button("All Stop", "<Keyboard>/x", "<Gamepad>/buttonEast");
+            freeLook = Button("Free Look", "<Mouse>/rightButton", "<Gamepad>/leftStickPress");
+            view = Button("View", "<Keyboard>/v", "<Gamepad>/buttonNorth");
+            nextTarget = Button("Next Target", "<Keyboard>/t", "<Gamepad>/rightStickPress");
+
+            pause = Button("Pause", "<Keyboard>/escape", "<Gamepad>/start");
+            help = Button("Help", "<Keyboard>/h", "<Gamepad>/select");
+
+            map.Enable();
+        }
+
+        static InputAction Button(string name, params string[] bindings)
+        {
+            InputAction action = map.AddAction(name, InputActionType.Button);
+            foreach (string binding in bindings) action.AddBinding(binding);
+            return action;
+        }
+
+        static InputAction Axis(string name, params string[] negativePositivePairs)
+        {
+            InputAction action = map.AddAction(name, InputActionType.Value);
+            for (int i = 0; i < negativePositivePairs.Length; i += 2)
+                action.AddCompositeBinding("1DAxis")
+                    .With("Negative", negativePositivePairs[i])
+                    .With("Positive", negativePositivePairs[i + 1]);
+            return action;
+        }
+    }
+}

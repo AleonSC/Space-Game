@@ -1,0 +1,152 @@
+using System;
+using UnityEngine;
+
+namespace SpaceGame
+{
+    /// <summary>What the pilot is asking for. All axes are -1..1.</summary>
+    public struct ShipControls
+    {
+        public float pitch, yaw, roll;
+        public Vector2 strafe;
+        public bool boost;
+    }
+
+    /// <summary>
+    /// Flight model. The ship object itself stays at the world origin and the universe moves around it.
+    /// That keeps walking around inside simple (gravity is always -Y) and avoids floating-point jitter,
+    /// however far or fast you fly.
+    /// </summary>
+    [DefaultExecutionOrder(-50)]
+    public class ShipFlight : MonoBehaviour
+    {
+        static readonly int SkyRotation = Shader.PropertyToID("_SkyRotation");
+
+        public Transform universe;
+        public ShipHull hull;
+
+        [Header("Speed (m/s)")]
+        public float cruiseSpeed = 120f;
+        public float boostSpeed = 500f;
+        public float strafeSpeed = 40f;
+        public float acceleration = 45f;
+        public float boostAcceleration = 180f;
+
+        [Header("Turning (degrees/s)")]
+        public float pitchRate = 55f;
+        public float yawRate = 45f;
+        public float rollRate = 80f;
+        public float turnResponse = 6f;
+
+        [Header("Collision")]
+        public float hullRadius = 3f;
+        public float hullTail = -7f;
+        public float hullNose = 4.5f;
+        public float bounce = 0.35f;
+
+        [NonSerialized] public ShipControls controls;
+
+        /// <summary>Raised on collision with the impact speed in m/s.</summary>
+        public event Action<float> Impact;
+
+        /// <summary>Position in universe space.</summary>
+        public Vector3 Position { get; private set; }
+        /// <summary>Orientation in universe space.</summary>
+        public Quaternion Rotation { get; private set; } = Quaternion.identity;
+        /// <summary>Velocity in universe space.</summary>
+        public Vector3 Velocity { get; private set; }
+        /// <summary>Turn rate around the ship's own axes, degrees/s.</summary>
+        public Vector3 AngularVelocity { get; private set; }
+        /// <summary>-0.25 (reverse) to 1. Holds its setting when the pilot leaves the seat.</summary>
+        public float Throttle { get; private set; }
+        public bool Boosting { get; private set; }
+
+        public float Speed => Velocity.magnitude;
+        public bool EnginesOnline => hull == null || !hull.Disabled;
+
+        void Awake() => ApplyPose();
+
+        void Update()
+        {
+            Step(Time.deltaTime);
+            ApplyPose();
+        }
+
+        public void ChangeThrottle(float delta)
+        {
+            if (EnginesOnline) Throttle = Mathf.Clamp(Throttle + delta, -0.25f, 1f);
+        }
+
+        public void AllStop() => Throttle = 0f;
+
+        /// <summary>Advances the simulation. Separate from Update so it can be tested on its own.</summary>
+        public void Step(float dt)
+        {
+            if (dt <= 0f) return;
+            if (!EnginesOnline)
+            {
+                controls = default;
+                Throttle = 0f;
+            }
+
+            Turn(dt);
+            Accelerate(dt);
+            Position += Velocity * dt;
+            Collide();
+        }
+
+        void Turn(float dt)
+        {
+            var wanted = new Vector3(-controls.pitch * pitchRate, controls.yaw * yawRate, -controls.roll * rollRate);
+            AngularVelocity = Vector3.Lerp(AngularVelocity, wanted, 1f - Mathf.Exp(-turnResponse * dt));
+            Rotation = (Rotation * Quaternion.Euler(AngularVelocity * dt)).normalized;
+        }
+
+        void Accelerate(float dt)
+        {
+            // Flight assist: thrusters steer the velocity towards where the ship points.
+            Boosting = controls.boost && EnginesOnline;
+            float forward = Boosting ? boostSpeed : Throttle * cruiseSpeed;
+            var wanted = new Vector3(controls.strafe.x * strafeSpeed, controls.strafe.y * strafeSpeed, forward);
+            bool fast = Boosting || Speed > cruiseSpeed * 1.05f;
+            float thrust = fast ? boostAcceleration : acceleration;
+            Velocity = Vector3.MoveTowards(Velocity, Rotation * wanted, thrust * dt);
+        }
+
+        void Collide()
+        {
+            // The hull is treated as a capsule, obstacles as spheres.
+            for (int i = 0; i < SpaceObstacle.All.Count; i++)
+            {
+                SpaceObstacle obstacle = SpaceObstacle.All[i];
+                Vector3 tail = Position + Rotation * new Vector3(0f, 1f, hullTail);
+                Vector3 nose = Position + Rotation * new Vector3(0f, 1f, hullNose);
+                Vector3 axis = nose - tail;
+                Vector3 center = obstacle.UniversePosition;
+
+                float along = Mathf.Clamp01(Vector3.Dot(center - tail, axis) / axis.sqrMagnitude);
+                Vector3 away = tail + axis * along - center;
+                float gap = away.magnitude - obstacle.radius - hullRadius;
+                if (gap >= 0f) continue;
+
+                Vector3 normal = away.sqrMagnitude > 0.0001f ? away.normalized : -(Rotation * Vector3.forward);
+                Position -= normal * gap;
+
+                float closing = -Vector3.Dot(Velocity, normal);
+                if (closing <= 0f) continue;
+                Velocity += normal * (closing * (1f + bounce));
+
+                if (closing < 4f) continue; // a gentle nudge
+                Throttle = 0f;
+                if (hull != null) hull.TakeImpact(closing);
+                Impact?.Invoke(closing);
+            }
+        }
+
+        void ApplyPose()
+        {
+            Quaternion inverse = Quaternion.Inverse(Rotation);
+            universe.SetPositionAndRotation(inverse * -Position, inverse);
+            Shader.SetGlobalMatrix(SkyRotation, Matrix4x4.Rotate(Rotation));
+        }
+    }
+}
