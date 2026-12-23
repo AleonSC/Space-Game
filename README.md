@@ -3,6 +3,7 @@
 First-person space game for Unity **6000.7.1f1** (URP). Walk around a small ship, sit in the cockpit and fly it.
 Recover the five survey beacons; if the hull gets damaged, repair it in the engine room.
 Stop the ship and use the airlock, on the left of the cabin, to go outside.
+Now and then a UFO flies by and watches you from a distance.
 
 ## Open it
 
@@ -47,7 +48,8 @@ A gamepad works too.
 ## Change it
 
 - `Scripts/`: gameplay. Flight feel is tuned on the **Ship** object in the inspector (`ShipFlight`),
-  suit limits on the **Player** object (`Spacewalk`, `Tether`).
+  suit limits on the **Player** object (`Spacewalk`, `Tether`),
+  how often the visitor comes on **Universe > UFO** (`Ufo`; its menu has **Visit Now** for testing).
 - `Editor/`: code that models the ship, planets and HUD and builds the scene.
 - **Space Game > Rebuild Scene** runs that code again. It overwrites manual edits to `Main.unity`.
 

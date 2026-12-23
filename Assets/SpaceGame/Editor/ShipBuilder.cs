@@ -17,6 +17,13 @@ namespace SpaceGame.EditorTools
         readonly MeshBuilder interior = new MeshBuilder();
         readonly MeshBuilder exterior = new MeshBuilder();
         readonly MeshBuilder glass = new MeshBuilder();
+        /// <summary>The middle of each window: cabin left and right, cockpit left, right and front.</summary>
+        public static readonly Vector3[] Windows =
+        {
+            new Vector3(-2.17f, 1.36f, -1.3f), new Vector3(2.17f, 1.36f, -1.3f),
+            new Vector3(-1.87f, 1.33f, 3.54f), new Vector3(1.87f, 1.33f, 3.54f), new Vector3(0f, 1.6f, 5.2f)
+        };
+
         readonly MeshBuilder strips = new MeshBuilder();
         readonly Transform collision;
         readonly List<Light> cabinLights = new List<Light>();

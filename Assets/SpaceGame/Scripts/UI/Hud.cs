@@ -62,6 +62,8 @@ namespace SpaceGame
         float oxygenBefore, fuelBefore;
         bool showHelp = true;
 
+        public bool ShowingMessage => messageTime > 0f;
+
         public void ShowMessage(string text, float seconds)
         {
             message.text = text;

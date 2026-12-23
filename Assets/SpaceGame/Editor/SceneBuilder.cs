@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "2";
+        const string Version = "3";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -109,6 +109,13 @@ namespace SpaceGame.EditorTools
             hud.airlock = ship.Airlock;
             hud.mission = mission;
             hud.view = rig.cameraTransform.GetComponent<Camera>();
+
+            space.Ufo.ship = ship.Flight;
+            space.Ufo.seat = ship.Seat;
+            space.Ufo.spacewalk = interactor.spacewalk;
+            space.Ufo.view = hud.view;
+            space.Ufo.hud = hud;
+            space.Ufo.windows = ShipBuilder.Windows;
 
             RenderSetup.ApplyToScene(assets, space.Sun);
 

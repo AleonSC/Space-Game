@@ -222,6 +222,35 @@ namespace SpaceGame.EditorTools
                 }
         }
 
+        /// <summary>
+        /// Turns an outline (x = distance from the vertical axis, y = height), given from bottom to top, into a smooth
+        /// round shape. Use separate calls where there should be a sharp edge.
+        /// </summary>
+        public void Revolve(Material material, IReadOnlyList<Vector2> outline, int sides = 64)
+        {
+            Part part = PartFor(material);
+            int start = part.vertices.Count, count = outline.Count;
+            for (int i = 0; i <= sides; i++)
+            {
+                float around = i * Mathf.PI * 2f / sides;
+                var radial = new Vector3(Mathf.Cos(around), 0f, Mathf.Sin(around));
+                for (int j = 0; j < count; j++)
+                {
+                    Vector2 along = outline[Mathf.Min(j + 1, count - 1)] - outline[Mathf.Max(j - 1, 0)];
+                    Vector3 normal = radial * along.y - Vector3.up * along.x;
+                    AddVertex(part, Transform.MultiplyPoint3x4(radial * outline[j].x + Vector3.up * outline[j].y),
+                        Transform.MultiplyVector(normal).normalized, new Vector2(around * outline[j].x, outline[j].y));
+                }
+            }
+            for (int i = 0; i < sides; i++)
+                for (int j = 0; j < count - 1; j++)
+                {
+                    int a = start + i * count + j, b = a + count;
+                    AddFacing(part, a, a + 1, b + 1);
+                    AddFacing(part, a, b + 1, b);
+                }
+        }
+
         public Mesh ToMesh(string name)
         {
             var mesh = new Mesh { name = name };

@@ -23,6 +23,7 @@ namespace SpaceGame.EditorTools
 
         public Transform Root { get; }
         public Light Sun { get; private set; }
+        public Ufo Ufo { get; private set; }
         public Beacon[] Beacons => beacons.ToArray();
 
         public SpaceBuilder(AssetLibrary assets)
@@ -41,6 +42,7 @@ namespace SpaceGame.EditorTools
             BuildRings();
             BuildStation();
             BuildAsteroids();
+            BuildUfo();
 
             Beacon("Beacon Alpha", StationPosition + new Vector3(-150f, 40f, -60f));
             Beacon("Beacon Bravo", FieldPosition + new Vector3(180f, 20f, -120f));
@@ -167,6 +169,42 @@ namespace SpaceGame.EditorTools
                 point.localPosition = new Vector3(0f, i * 10f, 0f);
                 Obstacle(point, 11f);
             }
+        }
+
+        void BuildUfo()
+        {
+            var mesh = new MeshBuilder();
+            mesh.Revolve(assets.ufoGlow, new[] { new Vector2(0f, -4f), new Vector2(2f, -3.9f), new Vector2(3.6f, -3.5f) });
+            mesh.Revolve(assets.ufoHull, new[]
+                { new Vector2(3.6f, -3.5f), new Vector2(8f, -3.1f), new Vector2(13f, -2.1f), new Vector2(17.3f, -0.9f) });
+            mesh.Revolve(assets.ufoRim, new[]
+                { new Vector2(17.3f, -0.9f), new Vector2(17.9f, -0.4f), new Vector2(17.9f, 0.4f), new Vector2(17.3f, 0.9f) });
+            mesh.Revolve(assets.ufoHull, new[]
+                { new Vector2(17.3f, 0.9f), new Vector2(13f, 1.8f), new Vector2(9.5f, 2.9f), new Vector2(7f, 4.3f) });
+
+            var dome = new Vector2[9];
+            for (int i = 0; i < dome.Length; i++)
+            {
+                float angle = i * Mathf.PI * 0.5f / (dome.Length - 1);
+                dome[i] = new Vector2(Mathf.Cos(angle) * 6.8f, 4.1f + Mathf.Sin(angle) * 4.4f);
+            }
+            mesh.Revolve(assets.ufoDome, dome);
+            mesh.Torus(assets.ufoRim, Vector3.up * 4.2f, Vector3.up, 6.9f, 0.35f, 64, 8);
+
+            // Rim lights in groups, so you can see it turning
+            for (int i = 0; i < 24; i++)
+            {
+                if (i % 4 == 3) continue;
+                Vector3 outward = Quaternion.Euler(0f, i * 15f, 0f) * Vector3.right;
+                mesh.Cylinder(assets.ufoGlow, outward * 17.4f, outward * 18.3f, 0.7f, 0.5f, 12);
+            }
+
+            Transform holder = ShipBuilder.Child(Root, "UFO");
+            Transform body = ShipBuilder.Child(holder, "Body");
+            Render(body, assets.Store(mesh.ToMesh("UFO")), mesh.Materials);
+            body.gameObject.AddComponent<Spin>().degreesPerSecond = new Vector3(0f, 50f, 0f);
+            Ufo = holder.gameObject.AddComponent<Ufo>();
+            Ufo.body = body.gameObject;
         }
 
         void Beacon(string label, Vector3 position)

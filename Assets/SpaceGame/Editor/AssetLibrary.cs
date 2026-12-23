@@ -17,6 +17,7 @@ namespace SpaceGame.EditorTools
         public readonly Material hull, hullDark, hullAccent, engineGlow, exhaust, glass, tetherGlow, tetherLine;
         // Space
         public readonly Material rock, planet, moon, gasGiant, planetAir, giantAir, rings, beaconGlow, reactor, dust, sky;
+        public readonly Material ufoHull, ufoRim, ufoDome, ufoGlow;
 
         Object meshContainer;
 
@@ -54,6 +55,10 @@ namespace SpaceGame.EditorTools
             rings = Additive("Rings", new Color(0.75f, 0.62f, 0.48f), 0.55f, "Rings");
             beaconGlow = Glow("Beacon Glow", new Color(1f, 0.55f, 0.12f), 6f);
             reactor = Glow("Reactor", new Color(0.2f, 0.85f, 1f), 1.6f);
+            ufoHull = Lit("Ufo Hull", new Color(0.50f, 0.52f, 0.58f), 0.55f, 0.7f);
+            ufoRim = Lit("Ufo Rim", new Color(0.08f, 0.08f, 0.11f), 0.4f, 0.6f);
+            ufoDome = Glow("Ufo Dome", new Color(0.45f, 0.2f, 0.9f), 0.7f);
+            ufoGlow = Glow("Ufo Glow", new Color(0.7f, 0.3f, 1f), 6f);
             dust = Additive("Dust", Color.white, 1f);
             sky = Custom("Sky", "SpaceGame/Starfield");
         }
