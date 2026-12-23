@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "3";
+        const string Version = "4";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -46,6 +46,13 @@ namespace SpaceGame.EditorTools
 
         [MenuItem("Space Game/Rebuild Scene")]
         static void Rebuild() => AskToRebuild("This replaces Main.unity and the generated meshes.");
+
+        [MenuItem("Space Game/Delete Saved Ship")]
+        static void DeleteSavedShip()
+        {
+            if (EditorUtility.DisplayDialog("Delete saved ship?", "All added rooms and furniture will be lost.", "Delete", "Cancel"))
+                FileUtil.DeleteFileOrDirectory(ShipStructure.SavePath);
+        }
 
         static void AskToRebuild(string reason)
         {
@@ -115,9 +122,23 @@ namespace SpaceGame.EditorTools
             space.Ufo.spacewalk = interactor.spacewalk;
             space.Ufo.view = hud.view;
             space.Ufo.hud = hud;
-            space.Ufo.windows = ShipBuilder.Windows;
 
-            RenderSetup.ApplyToScene(assets, space.Sun);
+            DeckPlan deckPlan = HudBuilder.BuildDeckPlan(hud);
+            deckPlan.structure = ship.Structure;
+            deckPlan.sound = Loop(game, "Audio/click.wav", 0.6f);
+            deckPlan.sound.loop = false;
+            var building = player.gameObject.AddComponent<BuildMode>();
+            building.player = controller;
+            building.structure = ship.Structure;
+            building.deckPlan = deckPlan;
+            building.hud = hud;
+            building.sound = deckPlan.sound;
+            hud.building = building;
+            interactor.building = building;
+
+            ship.Structure.ufo = space.Ufo;
+            ship.Structure.reflections = RenderSetup.ApplyToScene(assets, space.Sun);
+            ship.Structure.Preview();
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.MarkSceneDirty(scene);

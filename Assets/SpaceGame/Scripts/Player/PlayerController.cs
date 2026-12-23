@@ -29,6 +29,8 @@ namespace SpaceGame
 
         /// <summary>Off while the player is in the pilot's seat or on a spacewalk.</summary>
         public bool ControlEnabled { get; private set; } = true;
+        /// <summary>Stands still while something else uses the controls.</summary>
+        public bool Busy { get; set; }
 
         void Awake()
         {
@@ -41,7 +43,7 @@ namespace SpaceGame
         {
             // Time.deltaTime is still 0 on the frame that ends a pause.
             if (!ControlEnabled || GameSession.Paused || Time.deltaTime <= 0f) return;
-            Look();
+            if (!Busy) Look();
             Move(Time.deltaTime);
         }
 
@@ -68,6 +70,16 @@ namespace SpaceGame
             ControlEnabled = true;
         }
 
+        /// <summary>Moves the player without changing where they look.</summary>
+        public void Teleport(Vector3 feet)
+        {
+            var controller = GetComponent<CharacterController>(); // also works before Awake
+            bool wasEnabled = controller.enabled;
+            controller.enabled = false;
+            transform.position = feet;
+            controller.enabled = wasEnabled;
+        }
+
         void Look()
         {
             Vector2 look = GameInput.Look;
@@ -79,7 +91,7 @@ namespace SpaceGame
 
         void Move(float dt)
         {
-            Vector2 input = Vector2.ClampMagnitude(GameInput.Move, 1f);
+            Vector2 input = Busy ? Vector2.zero : Vector2.ClampMagnitude(GameInput.Move, 1f);
             float speed = GameInput.Sprint ? sprintSpeed : walkSpeed;
             Vector3 wanted = transform.rotation * new Vector3(input.x, 0f, input.y) * speed;
             planarVelocity = Vector3.MoveTowards(planarVelocity, wanted, acceleration * dt);
@@ -87,7 +99,7 @@ namespace SpaceGame
             if (body.isGrounded)
             {
                 verticalVelocity = -2f; // keeps the controller pressed to the floor
-                if (GameInput.JumpPressed) verticalVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
+                if (GameInput.JumpPressed && !Busy) verticalVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
             }
             else
             {

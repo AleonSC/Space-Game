@@ -24,9 +24,9 @@ namespace SpaceGame
 
         [Header("Collision")]
         [Tooltip("Simple boxes for walking around inside.")]
-        public GameObject insideCollision;
+        public GameObject[] insideCollision;
         [Tooltip("The detailed hull, used in vacuum.")]
-        public GameObject outsideCollision;
+        public GameObject[] outsideCollision;
 
         static readonly Color Safe = new Color(0.88f, 0.95f, 1f);
         static readonly Color Working = new Color(1f, 0.6f, 0.2f);
@@ -134,8 +134,8 @@ namespace SpaceGame
             bool vacuum = next == State.Vacuum;
             innerDoor.mode = vacuum ? DoorMode.Closed : DoorMode.Automatic;
             outerDoor.mode = vacuum ? DoorMode.Open : DoorMode.Closed;
-            insideCollision.SetActive(!vacuum);
-            outsideCollision.SetActive(vacuum);
+            foreach (GameObject part in insideCollision) part.SetActive(!vacuum);
+            foreach (GameObject part in outsideCollision) part.SetActive(vacuum);
         }
 
         void ShowStatus()

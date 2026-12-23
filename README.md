@@ -4,6 +4,7 @@ First-person space game for Unity **6000.7.1f1** (URP). Walk around a small ship
 Recover the five survey beacons; if the hull gets damaged, repair it in the engine room.
 Stop the ship and use the airlock, on the left of the cabin, to go outside.
 Now and then a UFO flies by and watches you from a distance.
+Press **B** to add rooms to the ship and furnish it the way you like.
 
 ## Open it
 
@@ -25,11 +26,26 @@ Commit the files Unity adds after the first open (`Scenes`, `Generated`, `Settin
 | F | Use | Q / E | Roll |
 | | | Shift | Boost |
 | **Any time** | | X | All stop |
-| H | Help | Right mouse | Look around |
-| Esc | Pause | V / T | Outside view / next target |
-| | | F | Leave the seat |
+| B | Build | Right mouse | Look around |
+| H | Help | V / T | Outside view / next target |
+| Esc | Pause | F | Leave the seat |
 
 A gamepad works too.
+
+### Building
+
+| Press B, then | | Deck plan (Tab) | |
+|---|---|---|---|
+| Mouse wheel, Q / E | Choose furniture | Mouse or WASD | Point at a place |
+| Click | Place, move, change a wall | Mouse wheel | Choose the kind of room |
+| R / C / X | Turn / colour / remove | Click | Build the room on a **+** |
+| Z | Undo | X / Z | Remove a room / undo |
+
+- Up to 56 rooms: 8 behind each other, and 3 to each side of those.
+- Click walls between rooms for a door, an open passage or no way through, and outer walls for a window.
+  To close an open passage again, look at its edge.
+- Look at a wall, the floor or the ceiling and press C for other colours and light.
+- The ship is saved by itself, in `ship.json` in Unity's save folder. **Space Game > Delete Saved Ship** starts over.
 
 ### Outside
 
@@ -50,6 +66,7 @@ A gamepad works too.
 - `Scripts/`: gameplay. Flight feel is tuned on the **Ship** object in the inspector (`ShipFlight`),
   suit limits on the **Player** object (`Spacewalk`, `Tether`),
   how often the visitor comes on **Universe > UFO** (`Ufo`; its menu has **Visit Now** for testing).
+- New furniture: `Editor/ShipBuilder.Furniture.cs`. Kinds of rooms: `Scripts/Build/RoomPreset.cs`.
 - `Editor/`: code that models the ship, planets and HUD and builds the scene.
 - **Space Game > Rebuild Scene** runs that code again. It overwrites manual edits to `Main.unity`.
 

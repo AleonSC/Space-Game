@@ -43,7 +43,8 @@ namespace SpaceGame.EditorTools
             QualitySettings.renderPipeline = pipeline;
         }
 
-        public static void ApplyToScene(AssetLibrary assets, Light sun)
+        /// <returns>The reflections in the ship, which have to fit its size.</returns>
+        public static ReflectionProbe ApplyToScene(AssetLibrary assets, Light sun)
         {
             RenderSettings.skybox = assets.sky;
             RenderSettings.sun = sun;
@@ -55,16 +56,17 @@ namespace SpaceGame.EditorTools
             volume.isGlobal = true;
             volume.sharedProfile = PostProcessing();
 
-            // One capture at startup gives metal surfaces in the cabin something to reflect.
+            // One capture at startup, and after building, gives metal surfaces in the cabin something to reflect.
             var probe = new GameObject("Cabin Reflections").AddComponent<ReflectionProbe>();
             probe.transform.position = new Vector3(0f, 1.3f, -1.2f);
             probe.mode = ReflectionProbeMode.Realtime;
-            probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
+            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
             probe.size = new Vector3(4.6f, 3f, 15.5f);
             probe.resolution = 128;
             probe.nearClipPlane = 0.05f;
             probe.farClipPlane = 50f;
             probe.intensity = 0.8f;
+            return probe;
         }
 
         static VolumeProfile PostProcessing()

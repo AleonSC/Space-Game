@@ -39,6 +39,7 @@ namespace SpaceGame.EditorTools
 
             BuildFlightPanel(canvas, hud);
             BuildTargetMarker(canvas, hud);
+            BuildCatalogue(canvas, hud);
             hud.blackout = Picture(canvas, "Blackout", null, Center, Vector2.zero, Vector2.zero, Color.clear);
             Stretch(hud.blackout.rectTransform);
             hud.message.transform.SetAsLastSibling();
@@ -86,6 +87,53 @@ namespace SpaceGame.EditorTools
             hud.targetLabel.color = new Color(1f, 0.8f, 0.5f);
             Place(hud.targetLabel.rectTransform, Bottom, new Vector2(0f, -4f), new Vector2(300f, 60f));
             hud.targetLabel.rectTransform.pivot = new Vector2(0.5f, 1f);
+        }
+
+        static void BuildCatalogue(Transform canvas, Hud hud)
+        {
+            Image shade = Picture(canvas, "Build Panel", null, Bottom, new Vector2(0f, 36f), new Vector2(1000f, 96f), Shade);
+            hud.buildPanel = shade.gameObject;
+            hud.catalogue = OverlayLabel(shade.transform, "Catalogue", 24, TextAnchor.MiddleCenter);
+            hud.catalogue.lineSpacing = 1.25f;
+            Stretch(hud.catalogue.rectTransform);
+        }
+
+        /// <summary>The map of the ship for adding rooms.</summary>
+        public static DeckPlan BuildDeckPlan(Hud hud)
+        {
+            var plan = hud.gameObject.AddComponent<DeckPlan>();
+            plan.hud = hud;
+
+            Image shade = Picture(hud.transform, "Deck Plan", null, Center, Vector2.zero, Vector2.zero, new Color(0f, 0.02f, 0.04f, 0.72f));
+            Stretch(shade.rectTransform);
+            plan.panel = shade.gameObject;
+            Text title = OverlayLabel(shade.transform, "Title", 26, TextAnchor.UpperLeft);
+            title.text = "DECK PLAN\n<size=18>front of the ship is up</size>";
+            Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(40f, -36f), new Vector2(400f, 80f));
+
+            // Every place there can be, plus the four original rooms
+            int most = ShipPlan.MaxRows * (ShipPlan.MaxColumn * 2 + 1) + 4;
+            plan.cells = new Image[most];
+            plan.labels = new Text[most];
+            for (int i = 0; i < most; i++)
+            {
+                plan.cells[i] = Picture(shade.transform, "Room", null, Center, Vector2.zero, plan.cellSize, Color.white);
+                Text label = Label(plan.cells[i].transform, "Name", 18, TextAnchor.MiddleCenter);
+                label.color = new Color(0.9f, 0.96f, 1f);
+                Stretch(label.rectTransform);
+                plan.labels[i] = label;
+            }
+            plan.hereMarker = Picture(shade.transform, "You Are Here", "dot", Center, Vector2.zero, new Vector2(12f, 12f), new Color(1f, 0.7f, 0.3f)).rectTransform;
+            plan.pointer = Picture(shade.transform, "Pointer", "dot", Center, Vector2.zero, new Vector2(16f, 16f), Color.white).rectTransform;
+
+            plan.details = OverlayLabel(shade.transform, "Details", 22, TextAnchor.MiddleLeft);
+            Place(plan.details.rectTransform, new Vector2(1f, 0.5f), new Vector2(-40f, 0f), new Vector2(340f, 600f));
+
+            // Over everything else except messages and the pause screen
+            shade.transform.SetSiblingIndex(hud.blackout.transform.GetSiblingIndex());
+            hud.help.transform.SetSiblingIndex(shade.transform.GetSiblingIndex());
+            shade.gameObject.SetActive(false);
+            return plan;
         }
 
         static void BuildPausePanel(Transform canvas, Hud hud)

@@ -14,6 +14,7 @@ namespace SpaceGame
         public Spacewalk spacewalk;
         public Airlock airlock;
         public Mission mission;
+        public BuildMode building;
         public Camera view;
 
         [Header("On foot")]
@@ -40,6 +41,10 @@ namespace SpaceGame
         public Text tetherLabel;
         public Image blackout;
 
+        [Header("Building")]
+        public GameObject buildPanel;
+        public Text catalogue;
+
         [Header("General")]
         public Text message;
         public Text beaconCount;
@@ -50,10 +55,16 @@ namespace SpaceGame
         static readonly Color Danger = new Color(1f, 0.35f, 0.25f);
 
         const string FootHelp =
-            "WASD  walk\nShift  sprint\nSpace  jump\nF  use\nH  hide help";
+            "WASD  walk\nShift  sprint\nSpace  jump\nF  use\nB  build\nH  hide help";
         const string FlightHelp =
             "Mouse  steer\nW / S  throttle\nA / D  strafe\nSpace / Ctrl  up, down\nQ / E  roll\nShift  boost\nX  all stop\n" +
             "Right mouse  look around\nV  outside view\nT  next target\nF  leave seat\nH  hide help";
+
+        const string BuildHelp =
+            "BUILDING\nMouse wheel  furniture\nQ / E  category\nClick  place, move\nR  turn\nC  colour, paint\nX  remove\nZ  undo\n" +
+            "Tab  deck plan, add rooms\nB  done\nH  hide help";
+        const string PlanHelp =
+            "DECK PLAN\nMouse / WASD  choose a place\nMouse wheel  kind of room\nClick  build the room\nX  remove a room\nZ  undo\nTab  back";
 
         const string SuitHelp =
             "WASD  thrust\nSpace / Ctrl  up, down\nMouse  look\nQ / E  roll\nX  brake\nR  reel in, no fuel\nF  clip on, use\nH  hide help";
@@ -74,17 +85,20 @@ namespace SpaceGame
         {
             bool flying = seat.Occupied;
             bool outside = spacewalk.Active;
+            bool planning = building.deckPlan.IsOpen, decorating = building.Active && !planning;
             pausePanel.SetActive(GameSession.Paused);
-            crosshair.SetActive(!flying);
+            crosshair.SetActive(!flying && !planning);
+            buildPanel.SetActive(decorating);
+            catalogue.text = building.Catalogue;
             flightPanel.SetActive(flying);
             suitPanel.SetActive(outside);
             blackout.color = new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, spacewalk.Blackout));
 
             if (GameInput.HelpPressed) showHelp = !showHelp;
-            help.text = !showHelp ? "" : flying ? FlightHelp : outside ? SuitHelp : FootHelp;
+            help.text = !showHelp ? "" : flying ? FlightHelp : outside ? SuitHelp : planning ? PlanHelp : decorating ? BuildHelp : FootHelp;
 
             Interactable usable = interactor.Current;
-            prompt.text = usable != null ? $"[F]  {usable.Prompt}" : "";
+            prompt.text = decorating ? building.Prompt : usable != null ? $"[F]  {usable.Prompt}" : "";
             beaconCount.text = $"BEACONS  {mission.Recovered}/{mission.Total}";
 
             messageTime -= Time.deltaTime;

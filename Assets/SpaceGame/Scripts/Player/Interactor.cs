@@ -7,6 +7,7 @@ namespace SpaceGame
     {
         public PlayerController player;
         public Spacewalk spacewalk;
+        public BuildMode building;
         public float reach = 2.2f;
 
         /// <summary>The usable object under the crosshair, or null.</summary>
@@ -14,7 +15,7 @@ namespace SpaceGame
 
         void Update()
         {
-            bool handsFree = player.ControlEnabled || spacewalk.Active;
+            bool handsFree = player.ControlEnabled && !building.Active || spacewalk.Active;
             Current = handsFree && !GameSession.Paused ? Find() : null;
             if (Current != null && GameInput.ConsumeInteract()) Current.Interact(player);
         }

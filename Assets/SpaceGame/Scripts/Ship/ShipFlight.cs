@@ -11,6 +11,13 @@ namespace SpaceGame
         public bool boost;
     }
 
+    /// <summary>Part of the hull for collisions: a thick line along the ship.</summary>
+    [Serializable]
+    public struct HullSpan
+    {
+        public float x, tail, nose;
+    }
+
     /// <summary>
     /// Flight model. The ship object itself stays at the world origin and the universe moves around it.
     /// That keeps walking around inside simple (gravity is always -Y) and avoids floating-point jitter,
@@ -39,8 +46,8 @@ namespace SpaceGame
 
         [Header("Collision")]
         public float hullRadius = 3f;
-        public float hullTail = -7f;
-        public float hullNose = 4.5f;
+        [Tooltip("The two ends of the ship without added rooms.")]
+        public float tail = -7f, nose = 4.5f;
         public float bounce = 0.35f;
 
         [NonSerialized] public ShipControls controls;
@@ -63,8 +70,25 @@ namespace SpaceGame
         public float Speed => Velocity.magnitude;
         public bool AtRest => Speed < 0.5f && Mathf.Abs(Throttle) < 0.01f;
         public bool EnginesOnline => hull == null || !hull.Disabled;
+        /// <summary>How much longer, and wider to each side, the ship is because of added rooms.</summary>
+        public float AddedLength { get; private set; }
+        public float AddedWidth { get; private set; }
 
-        void Awake() => ApplyPose();
+        HullSpan[] spans;
+
+        void Awake()
+        {
+            spans ??= new[] { new HullSpan { tail = tail, nose = nose } };
+            ApplyPose();
+        }
+
+        /// <summary>Called when rooms are added or removed.</summary>
+        public void Fit(HullSpan[] spans, float addedWidth, float addedLength)
+        {
+            this.spans = spans;
+            AddedWidth = addedWidth;
+            AddedLength = addedLength;
+        }
 
         void Update()
         {
@@ -115,18 +139,11 @@ namespace SpaceGame
 
         void Collide()
         {
-            // The hull is treated as a capsule, obstacles as spheres.
+            // The hull is treated as capsules, obstacles as spheres.
             for (int i = 0; i < SpaceObstacle.All.Count; i++)
             {
                 SpaceObstacle obstacle = SpaceObstacle.All[i];
-                Vector3 tail = Position + Rotation * new Vector3(0f, 1f, hullTail);
-                Vector3 nose = Position + Rotation * new Vector3(0f, 1f, hullNose);
-                Vector3 axis = nose - tail;
-                Vector3 center = obstacle.UniversePosition;
-
-                float along = Mathf.Clamp01(Vector3.Dot(center - tail, axis) / axis.sqrMagnitude);
-                Vector3 away = tail + axis * along - center;
-                float gap = away.magnitude - obstacle.radius - hullRadius;
+                float gap = GapTo(obstacle, out Vector3 away);
                 if (gap >= 0f) continue;
 
                 Vector3 normal = away.sqrMagnitude > 0.0001f ? away.normalized : -(Rotation * Vector3.forward);
@@ -141,6 +158,22 @@ namespace SpaceGame
                 if (hull != null) hull.TakeImpact(closing);
                 Impact?.Invoke(closing);
             }
+        }
+
+        /// <summary>The distance between the hull and an obstacle. <paramref name="away"/> points from it to the closest part of the hull.</summary>
+        float GapTo(SpaceObstacle obstacle, out Vector3 away)
+        {
+            Vector3 center = Quaternion.Inverse(Rotation) * (obstacle.UniversePosition - Position); // in ship space
+            float closest = float.MaxValue;
+            away = Vector3.zero;
+            foreach (HullSpan span in spans)
+            {
+                Vector3 offset = new Vector3(span.x, 1f, Mathf.Clamp(center.z, span.tail, span.nose)) - center;
+                if (offset.magnitude >= closest) continue;
+                closest = offset.magnitude;
+                away = Rotation * offset;
+            }
+            return closest - obstacle.radius - hullRadius;
         }
 
         void ApplyPose()

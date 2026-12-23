@@ -6,12 +6,15 @@ namespace SpaceGame.EditorTools
     /// <summary>
     /// The ship's double-walled body. Two octagonal tubes, inner and outer, run through a series of
     /// cross-sections along Z. Any panel between two sections can hold a window.
+    /// Rooms that the player adds are made of the same panels.
     /// </summary>
     public sealed class ShipShell
     {
         /// <summary>One octagonal cross-section, given by its widths and heights.</summary>
-        readonly struct Section
+        public readonly struct Section
         {
+            public float Z => z;
+
             readonly float z, floorHalf, wallHalf, ceilingHalf, floorY, lowY, highY, ceilingY;
 
             public Section(float z, float floorHalf, float wallHalf, float ceilingHalf, float floorY, float lowY, float highY, float ceilingY)
@@ -36,16 +39,16 @@ namespace SpaceGame.EditorTools
             };
         }
 
-        enum Side { Floor, LowRight, Right, HighRight, Ceiling, HighLeft, Left, LowLeft }
+        public enum Side { Floor, LowRight, Right, HighRight, Ceiling, HighLeft, Left, LowLeft }
+
+        /// <summary>The cabin has the same shape all along, and so do added rooms.</summary>
+        public static Section InnerCabin(float z) => new Section(z, 1.6f, 2.0f, 1.4f, 0f, 0.4f, 1.85f, 2.4f);
+        public static Section OuterCabin(float z) => new Section(z, 1.85f, 2.35f, 1.6f, -0.35f, 0.2f, 2.0f, 2.75f);
 
         // Rear wall, engine room / cabin bulkhead, cabin x3, cockpit bulkhead, cockpit, nose
         static readonly Section[] Inner =
         {
-            new Section(-8.6f, 1.6f, 2.0f, 1.4f, 0f, 0.4f, 1.85f, 2.4f),
-            new Section(-5.0f, 1.6f, 2.0f, 1.4f, 0f, 0.4f, 1.85f, 2.4f),
-            new Section(-2.4f, 1.6f, 2.0f, 1.4f, 0f, 0.4f, 1.85f, 2.4f),
-            new Section(-0.2f, 1.6f, 2.0f, 1.4f, 0f, 0.4f, 1.85f, 2.4f),
-            new Section(2.0f, 1.6f, 2.0f, 1.4f, 0f, 0.4f, 1.85f, 2.4f),
+            InnerCabin(-8.6f), InnerCabin(-5.0f), InnerCabin(-2.4f), InnerCabin(ShipPlan.SplitZ), InnerCabin(2.0f),
             new Section(4.4f, 1.25f, 1.6f, 0.95f, 0f, 0.4f, 1.75f, 2.25f),
             new Section(6.2f, 0.5f, 0.7f, 0.4f, 0.15f, 0.3f, 0.6f, 0.72f)
         };
@@ -53,9 +56,7 @@ namespace SpaceGame.EditorTools
         static readonly Section[] Outer =
         {
             new Section(-9.0f, 1.75f, 2.2f, 1.5f, -0.3f, 0.2f, 1.95f, 2.65f),
-            new Section(-5.0f, 1.85f, 2.35f, 1.6f, -0.35f, 0.2f, 2.0f, 2.75f),
-            new Section(-2.4f, 1.85f, 2.35f, 1.6f, -0.35f, 0.2f, 2.0f, 2.75f),
-            new Section(-0.2f, 1.85f, 2.35f, 1.6f, -0.35f, 0.2f, 2.0f, 2.75f),
+            OuterCabin(-5.0f), OuterCabin(-2.4f), OuterCabin(ShipPlan.SplitZ),
             new Section(2.0f, 1.8f, 2.3f, 1.55f, -0.35f, 0.2f, 2.0f, 2.7f),
             new Section(4.5f, 1.4f, 1.8f, 1.05f, -0.3f, 0.2f, 1.88f, 2.42f),
             new Section(6.4f, 0.6f, 0.82f, 0.46f, 0.0f, 0.2f, 0.68f, 0.82f)
@@ -67,13 +68,16 @@ namespace SpaceGame.EditorTools
         static readonly Section NoseTip = new Section(7.5f, 0.3f, 0.42f, 0.24f, 0.18f, 0.26f, 0.46f, 0.54f);
 
         readonly AssetLibrary assets;
-        readonly MeshBuilder solid;
-        readonly MeshBuilder glass;
+        readonly MeshBuilder[] walls;
+        readonly MeshBuilder[] hull;
+        readonly MeshBuilder[] glass;
 
-        public ShipShell(AssetLibrary assets, MeshBuilder solid, MeshBuilder glass)
+        /// <summary>The meshes to add to, one for each piece between two sections: the inside, the outside and the windows.</summary>
+        public ShipShell(AssetLibrary assets, MeshBuilder[] walls, MeshBuilder[] hull, MeshBuilder[] glass)
         {
             this.assets = assets;
-            this.solid = solid;
+            this.walls = walls;
+            this.hull = hull;
             this.glass = glass;
         }
 
@@ -84,21 +88,26 @@ namespace SpaceGame.EditorTools
                     if (i != AirlockSection || side < (int)Side.HighLeft)
                         Panel(i, (Side)side);
 
-            solid.Polygon(assets.wallDark, Inner[0].Points, Vector3.forward);
-            solid.Polygon(assets.wallDark, Inner[Inner.Length - 1].Points, Vector3.back);
-            solid.Polygon(assets.hullDark, Outer[0].Points, Vector3.back);
+            int last = walls.Length - 1;
+            walls[0].Polygon(assets.wallDark, Inner[0].Points, Vector3.forward);
+            walls[last].Polygon(assets.wallDark, Inner[Inner.Length - 1].Points, Vector3.back);
+            hull[0].Polygon(assets.hullDark, Outer[0].Points, Vector3.back);
 
             // Nose cone
             Vector3[] from = Outer[Outer.Length - 1].Points, to = NoseTip.Points;
             for (int side = 0; side < 8; side++)
             {
                 int next = (side + 1) % 8;
-                solid.Quad(assets.hullDark, from[side], from[next], to[next], to[side], Outward((Side)side));
+                hull[last].Quad(assets.hullDark, from[side], from[next], to[next], to[side], Outward((Side)side));
             }
-            solid.Polygon(assets.hullDark, to, Vector3.forward);
+            hull[last].Polygon(assets.hullDark, to, Vector3.forward);
 
-            Bulkhead(-5.0f);
-            Bulkhead(2.0f);
+            foreach (int section in new[] { 1, 4 }) // engine room and cockpit
+            {
+                float z = Inner[section].Z;
+                Bulkhead(walls[section - 1], assets, z, -1f, true);
+                Bulkhead(walls[section], assets, z, 1f, true);
+            }
         }
 
         void Panel(int section, Side side)
@@ -116,15 +125,19 @@ namespace SpaceGame.EditorTools
             Material inside = InsideMaterial(section, side), outside = OutsideMaterial(section, side);
             if (!TryGetWindow(section, side, out Rect hole))
             {
-                solid.Quad(inside, inner.At(0, 0), inner.At(1, 0), inner.At(1, 1), inner.At(0, 1), -outward);
-                solid.Quad(outside, outer.At(0, 0), outer.At(1, 0), outer.At(1, 1), outer.At(0, 1), outward);
+                walls[section].Quad(inside, inner.At(0, 0), inner.At(1, 0), inner.At(1, 1), inner.At(0, 1), -outward);
+                hull[section].Quad(outside, outer.At(0, 0), outer.At(1, 0), outer.At(1, 1), outer.At(0, 1), outward);
                 return;
             }
 
-            Frame(assets.wallDark, inner, hole, -outward);
-            Frame(section >= 4 ? assets.hullDark : outside, outer, hole, outward);
+            Frame(walls[section], assets.wallDark, inner, hole, -outward);
+            Frame(hull[section], section >= 4 ? assets.hullDark : outside, outer, hole, outward);
+            Window(hull[section], glass[section], assets, inner, outer, hole, outward);
+        }
 
-            // Sides of the opening, through the thickness of the hull
+        /// <summary>The pane, and the sides of the opening through the thickness of the hull.</summary>
+        public static void Window(MeshBuilder solid, MeshBuilder glass, AssetLibrary assets, Patch inner, Patch outer, Rect hole, Vector3 outward)
+        {
             Vector3[] innerHole = inner.Corners(hole), outerHole = outer.Corners(hole);
             Vector3 middle = (innerHole[0] + innerHole[2]) * 0.5f;
             for (int i = 0; i < 4; i++)
@@ -184,7 +197,7 @@ namespace SpaceGame.EditorTools
             return assets.hull;
         }
 
-        static Vector3 Outward(Side side)
+        public static Vector3 Outward(Side side)
         {
             switch (side)
             {
@@ -199,7 +212,8 @@ namespace SpaceGame.EditorTools
             }
         }
 
-        void Frame(Material material, Patch patch, Rect hole, Vector3 facing)
+        /// <summary>A panel with a hole in it.</summary>
+        public static void Frame(MeshBuilder solid, Material material, Patch patch, Rect hole, Vector3 facing)
         {
             float[] u = { 0f, hole.xMin, hole.xMax, 1f }, v = { 0f, hole.yMin, hole.yMax, 1f };
             for (int i = 0; i < 3; i++)
@@ -211,39 +225,38 @@ namespace SpaceGame.EditorTools
                 }
         }
 
-        /// <summary>A wall across the ship with a doorway in the middle.</summary>
-        void Bulkhead(float z)
+        /// <summary>
+        /// Half of a wall across the ship, as seen from one of the two rooms it separates.
+        /// <paramref name="side"/> is the direction of that room along Z.
+        /// </summary>
+        public static void Bulkhead(MeshBuilder solid, AssetLibrary assets, float z, float side, bool doorway)
         {
-            const float thickness = 0.24f;
-            var outline = new List<Vector3>();
-            foreach (Vector3 p in new Section(z, 1.62f, 2.02f, 1.42f, -0.02f, 0.4f, 1.86f, 2.42f).Points) outline.Add(p);
-
-            float half = ShipBuilder.DoorWidth * 0.5f, top = ShipBuilder.DoorHeight;
+            const float thickness = 0.12f;
+            var outline = new List<Vector3>(new Section(z + side * thickness * 0.5f, 1.62f, 2.02f, 1.42f, -0.02f, 0.4f, 1.86f, 2.42f).Points);
             Vector3 depth = Vector3.forward * thickness;
-            List<Vector3> left = Clip(outline, Vector3.right, -half);
-            List<Vector3> right = Clip(outline, Vector3.left, -half);
-            List<Vector3> above = Clip(Clip(Clip(outline, Vector3.right, half), Vector3.left, half), Vector3.down, -top);
-            solid.Extrude(assets.wallDark, left, depth);
-            solid.Extrude(assets.wallDark, right, depth);
-            solid.Extrude(assets.wallDark, above, depth);
-
-            DoorSurround(solid, assets.accent, z - thickness * 0.5f, z + thickness * 0.5f);
+            if (!doorway)
+            {
+                solid.Extrude(assets.wallDark, outline, depth);
+                return;
+            }
+            float half = ShipBuilder.DoorWidth * 0.5f, top = ShipBuilder.DoorHeight;
+            solid.Extrude(assets.wallDark, Clip(outline, Vector3.right, -half), depth);
+            solid.Extrude(assets.wallDark, Clip(outline, Vector3.left, -half), depth);
+            solid.Extrude(assets.wallDark, Clip(Clip(Clip(outline, Vector3.right, half), Vector3.left, half), Vector3.down, -top), depth);
+            DoorTrim(solid, assets.accent, z + side * (thickness + 0.02f), half);
         }
 
-        /// <summary>Trim round both sides of a doorway in a wall between z = rear and z = front.</summary>
-        public static void DoorSurround(MeshBuilder mesh, Material material, float rear, float front)
+        /// <summary>Trim round a doorway in a wall, centred on X.</summary>
+        public static void DoorTrim(MeshBuilder mesh, Material material, float z, float half)
         {
-            float half = ShipBuilder.DoorWidth * 0.5f, top = ShipBuilder.DoorHeight;
-            foreach (float at in new[] { rear - 0.02f, front + 0.02f })
-            {
-                mesh.Box(material, new Vector3(-half - 0.05f, top * 0.5f, at), new Vector3(0.1f, top, 0.06f));
-                mesh.Box(material, new Vector3(half + 0.05f, top * 0.5f, at), new Vector3(0.1f, top, 0.06f));
-                mesh.Box(material, new Vector3(0f, top + 0.05f, at), new Vector3(half * 2f + 0.2f, 0.1f, 0.06f));
-            }
+            float top = ShipBuilder.DoorHeight;
+            mesh.Box(material, new Vector3(-half - 0.05f, top * 0.5f, z), new Vector3(0.1f, top, 0.06f));
+            mesh.Box(material, new Vector3(half + 0.05f, top * 0.5f, z), new Vector3(0.1f, top, 0.06f));
+            mesh.Box(material, new Vector3(0f, top + 0.05f, z), new Vector3(half * 2f + 0.2f, 0.1f, 0.06f));
         }
 
         /// <summary>Keeps the part of a convex polygon where dot(point, direction) &lt;= limit.</summary>
-        static List<Vector3> Clip(List<Vector3> polygon, Vector3 direction, float limit)
+        public static List<Vector3> Clip(List<Vector3> polygon, Vector3 direction, float limit)
         {
             var result = new List<Vector3>();
             for (int i = 0; i < polygon.Count; i++)
@@ -257,7 +270,7 @@ namespace SpaceGame.EditorTools
         }
 
         /// <summary>A four-cornered surface addressed by u (along the ship) and v (across the panel).</summary>
-        readonly struct Patch
+        public readonly struct Patch
         {
             readonly Vector3 rearLow, rearHigh, frontLow, frontHigh;
 

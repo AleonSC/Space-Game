@@ -75,6 +75,7 @@ namespace SpaceGame
         float Wrap(float value) => Mathf.Repeat(value + range, range * 2f) - range;
 
         bool InsideShip(Vector3 point) =>
-            Mathf.Abs(point.x) < clearRadius && Mathf.Abs(point.y) < 4f && Mathf.Abs(point.z) < clearRadius + 3f;
+            Mathf.Abs(point.x) < clearRadius + ship.AddedWidth && Mathf.Abs(point.y) < 4f &&
+            point.z < clearRadius + 3f && point.z > -clearRadius - 3f - ship.AddedLength;
     }
 }

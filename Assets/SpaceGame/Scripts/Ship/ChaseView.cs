@@ -14,7 +14,14 @@ namespace SpaceGame
         [System.NonSerialized] public Vector2 lookAngles;
 
         Vector3 lag;
-        float pullback;
+        float pullback, extraDistance;
+
+        /// <summary>Moves back to keep a bigger ship in view, and turns around its middle.</summary>
+        public void Fit(float addedWidth, float addedLength)
+        {
+            transform.localPosition = new Vector3(0f, 1.2f, -1.5f - addedLength * 0.5f);
+            extraDistance = addedLength * 0.7f + addedWidth * 0.9f;
+        }
 
         void LateUpdate()
         {
@@ -24,7 +31,7 @@ namespace SpaceGame
 
             transform.localRotation =
                 Quaternion.Euler(lag) * Quaternion.Euler(lookAngles.y, lookAngles.x, 0f);
-            viewPoint.localPosition = new Vector3(0f, 3.2f, -(distance + pullback));
+            viewPoint.localPosition = new Vector3(0f, 3.2f + extraDistance * 0.2f, -(distance + extraDistance + pullback));
         }
     }
 }

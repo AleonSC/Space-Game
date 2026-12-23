@@ -13,8 +13,11 @@ namespace SpaceGame
         static InputAction move, lookMouse, lookStick, sprint, jump, interact;
         static InputAction steerStick, throttle, strafeX, strafeY, roll, boost, allStop, freeLook, view, nextTarget;
         static InputAction reel;
+        static InputAction build, place, cancel, turn, paint, remove, undo, deckPlan;
+        static InputAction wheel, nextItem, previousItem, nextGroup, previousGroup;
         static InputAction pause, help;
         static int interactConsumedFrame;
+        static float lastWheelStep;
 
         // On foot
         public static Vector2 Move => move.ReadValue<Vector2>();
@@ -42,9 +45,34 @@ namespace SpaceGame
         public static bool Brake => allStop.IsPressed();
         public static bool Reel => reel.IsPressed();
 
+        // Building
+        public static bool BuildPressed => build.WasPressedThisFrame();
+        public static bool PlacePressed => place.WasPressedThisFrame();
+        public static bool CancelPressed => cancel.WasPressedThisFrame();
+        public static bool TurnPressed => turn.WasPressedThisFrame();
+        public static bool PaintPressed => paint.WasPressedThisFrame();
+        public static bool RemovePressed => remove.WasPressedThisFrame();
+        public static bool UndoPressed => undo.WasPressedThisFrame();
+        public static bool DeckPlanPressed => deckPlan.WasPressedThisFrame();
+        /// <summary>1 for the next, -1 for the previous, 0 for no change.</summary>
+        public static int NextGroup => Step(nextGroup, previousGroup, 0f);
+        public static int NextItem => Step(nextItem, previousItem, -WheelStep());
+
         // General
         public static bool PausePressed => pause.WasPressedThisFrame();
         public static bool HelpPressed => help.WasPressedThisFrame();
+
+        static int Step(InputAction next, InputAction previous, float wheel) =>
+            next.WasPressedThisFrame() || wheel > 0.01f ? 1 : previous.WasPressedThisFrame() || wheel < -0.01f ? -1 : 0;
+
+        /// <summary>Not more than 20 steps a second, because a touchpad sends some movement every frame.</summary>
+        static float WheelStep()
+        {
+            float turned = wheel.ReadValue<float>();
+            if (Mathf.Abs(turned) < 0.01f || Time.unscaledTime < lastWheelStep + 0.05f) return 0f;
+            lastWheelStep = Time.unscaledTime;
+            return turned;
+        }
 
         /// <summary>
         /// True once per press. Consuming stops the press that sits you down from also standing you up.
@@ -62,6 +90,7 @@ namespace SpaceGame
             map?.Disable();
             map = new InputActionMap("Game");
             interactConsumedFrame = -1;
+            lastWheelStep = 0f;
 
             move = map.AddAction("Move", InputActionType.Value);
             move.AddCompositeBinding("2DVector")
@@ -87,6 +116,20 @@ namespace SpaceGame
             nextTarget = Button("Next Target", "<Keyboard>/t", "<Gamepad>/rightStickPress");
 
             reel = Button("Reel In", "<Keyboard>/r", "<Gamepad>/buttonNorth");
+
+            build = Button("Build", "<Keyboard>/b", "<Gamepad>/dpad/up");
+            place = Button("Place", "<Mouse>/leftButton", "<Gamepad>/rightTrigger");
+            cancel = Button("Cancel", "<Mouse>/rightButton", "<Gamepad>/buttonEast");
+            turn = Button("Turn", "<Keyboard>/r", "<Gamepad>/rightShoulder");
+            paint = Button("Paint", "<Keyboard>/c", "<Gamepad>/leftShoulder");
+            remove = Button("Remove", "<Keyboard>/x", "<Gamepad>/buttonNorth");
+            undo = Button("Undo", "<Keyboard>/z", "<Gamepad>/dpad/down");
+            deckPlan = Button("Deck Plan", "<Keyboard>/tab", "<Gamepad>/buttonWest");
+            wheel = map.AddAction("Wheel", InputActionType.Value, "<Mouse>/scroll/y");
+            nextItem = Button("Next Item", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right");
+            previousItem = Button("Previous Item", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left");
+            nextGroup = Button("Next Group", "<Keyboard>/e", "<Gamepad>/rightStickPress");
+            previousGroup = Button("Previous Group", "<Keyboard>/q");
 
             pause = Button("Pause", "<Keyboard>/escape", "<Gamepad>/start");
             help = Button("Help", "<Keyboard>/h", "<Gamepad>/select");
