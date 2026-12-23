@@ -27,7 +27,7 @@ namespace SpaceGame
         float stride;
         float headHeight;
 
-        /// <summary>Off while the player is in the pilot's seat.</summary>
+        /// <summary>Off while the player is in the pilot's seat or on a spacewalk.</summary>
         public bool ControlEnabled { get; private set; } = true;
 
         void Awake()
@@ -52,15 +52,18 @@ namespace SpaceGame
             verticalVelocity = 0f;
         }
 
-        public void TakeControl(Transform standPoint)
+        public void TakeControl(Transform standPoint) => TakeControl(standPoint.position, standPoint.eulerAngles.y);
+
+        public void TakeControl(Vector3 feet, float facing)
         {
             // A CharacterController overrides direct transform changes while it is enabled.
             body.enabled = false;
-            transform.SetPositionAndRotation(standPoint.position, Quaternion.Euler(0f, standPoint.eulerAngles.y, 0f));
+            transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, facing, 0f));
             body.enabled = true;
 
-            yaw = standPoint.eulerAngles.y;
+            yaw = facing;
             pitch = 0f;
+            head.localPosition = new Vector3(0f, headHeight, 0f);
             head.localRotation = Quaternion.identity;
             ControlEnabled = true;
         }

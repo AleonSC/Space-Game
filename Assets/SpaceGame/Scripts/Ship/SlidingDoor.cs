@@ -2,9 +2,12 @@ using UnityEngine;
 
 namespace SpaceGame
 {
-    /// <summary>Two leaves that slide apart when the player is near.</summary>
+    public enum DoorMode { Automatic, Open, Closed }
+
+    /// <summary>Two leaves that slide apart: when the player is near, or as the airlock says.</summary>
     public class SlidingDoor : MonoBehaviour
     {
+        public DoorMode mode = DoorMode.Automatic;
         public Transform player;
         public Transform leftLeaf, rightLeaf;
         public AudioSource sound;
@@ -14,7 +17,9 @@ namespace SpaceGame
 
         Vector3 leftClosed, rightClosed;
         float open;
-        bool wasNear;
+        bool opening;
+
+        public bool IsClosed => open <= 0f;
 
         void Awake()
         {
@@ -24,17 +29,23 @@ namespace SpaceGame
 
         void Update()
         {
-            Vector3 offset = player.position - transform.position;
-            offset.y = 0f;
-            // The extra distance when open stops the door chattering at the threshold.
-            bool near = offset.magnitude < openDistance + (wasNear ? 0.3f : 0f);
-            if (near != wasNear && sound != null) sound.Play();
-            wasNear = near;
+            bool wanted = mode == DoorMode.Automatic ? PlayerIsNear() : mode == DoorMode.Open;
+            if (wanted != opening && sound != null) sound.Play();
+            opening = wanted;
 
-            open = Mathf.MoveTowards(open, near ? 1f : 0f, speed * Time.deltaTime);
+            open = Mathf.MoveTowards(open, opening ? 1f : 0f, speed * Time.deltaTime);
             float slide = Mathf.SmoothStep(0f, travel, open);
             leftLeaf.localPosition = leftClosed + Vector3.left * slide;
             rightLeaf.localPosition = rightClosed + Vector3.right * slide;
+        }
+
+        bool PlayerIsNear()
+        {
+            Vector3 offset = player.position - transform.position;
+            if (offset.y < -0.5f || offset.y > 1f) return false; // outside, above or below the ship
+            offset.y = 0f;
+            // The extra distance when open stops the door chattering at the threshold.
+            return offset.magnitude < openDistance + (opening ? 0.3f : 0f);
         }
     }
 }

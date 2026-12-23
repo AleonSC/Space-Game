@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace SpaceGame.EditorTools
 {
     /// <summary>Builds the ship: hull, rooms, furniture, lights, doors and the helm.</summary>
-    public sealed class ShipBuilder
+    public sealed partial class ShipBuilder
     {
         public const float DoorWidth = 1.1f;
         public const float DoorHeight = 2.05f;
@@ -47,16 +47,19 @@ namespace SpaceGame.EditorTools
             Cockpit();
             Lighting();
             Exterior();
-            Door("Cockpit Door", 2.0f);
-            Door("Engine Room Door", -5.0f);
+            Door("Cockpit Door", new Vector3(0f, 0f, 2.0f), Quaternion.identity);
+            Door("Engine Room Door", new Vector3(0f, 0f, -5.0f), Quaternion.identity);
+            BuildAirlock();
+            BuildTetherSpots();
 
-            MeshObject(ship, "Hull", exterior);
+            Renderer hull = MeshObject(ship, "Hull", exterior);
             MeshObject(ship, "Interior", interior);
             Renderer panes = MeshObject(ship, "Windows", glass);
             panes.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Renderer strip = MeshObject(ship, "Light Strips", strips);
             strip.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             CabinLightSwitch(strip);
+            OutsideCollision(hull, panes);
         }
 
         // ---------------------------------------------------------------- Rooms
@@ -67,9 +70,10 @@ namespace SpaceGame.EditorTools
             Solid("Floor", new Vector3(0f, -0.25f, -1f), new Vector3(5f, 0.5f, 16f));
             Solid("Ceiling", new Vector3(0f, 2.65f, -1f), new Vector3(5f, 0.5f, 16f));
             Solid("Rear Wall", new Vector3(0f, 1.2f, -8.85f), new Vector3(5f, 3f, 0.5f));
+            Solid("Right Wall", new Vector3(2.05f, 1.2f, -3.3f), new Vector3(0.5f, 3f, 10.8f));
+            Solid("Left Wall", new Vector3(-2.05f, 1.2f, -4.5f), new Vector3(0.5f, 3f, 8.4f)); // the airlock continues it
             foreach (float side in new[] { -1f, 1f })
             {
-                Solid("Side Wall", new Vector3(side * 2.05f, 1.2f, -3.3f), new Vector3(0.5f, 3f, 10.8f));
                 Solid("Cockpit Wall", new Vector3(side * 1.78f, 1.2f, 3.6f), new Vector3(0.5f, 3f, 3.6f), Quaternion.Euler(0f, side * -9f, 0f));
                 float inner = DoorWidth * 0.5f;
                 foreach (float z in new[] { -5f, 2f })
@@ -102,16 +106,6 @@ namespace SpaceGame.EditorTools
                 interior.Box(assets.fabric, new Vector3(-1.45f, 0.45f, z), new Vector3(0.75f, 0.1f, 0.42f), 0.04f);
             }
             Solid("Dinette", new Vector3(-1.45f, 0.38f, -1.3f), new Vector3(0.75f, 0.76f, 2.1f));
-
-            // Lockers, front left
-            for (int i = 0; i < 3; i++)
-            {
-                float z = 0.2f + i * 0.6f;
-                interior.Box(assets.wall, new Vector3(-1.6f, 1.02f, z), new Vector3(0.7f, 2.0f, 0.58f), 0.02f);
-                interior.Box(assets.wallDark, new Vector3(-1.245f, 1.05f, z + 0.18f), new Vector3(0.03f, 0.3f, 0.04f));
-                interior.Box(assets.accent, new Vector3(-1.248f, 1.75f, z), new Vector3(0.01f, 0.05f, 0.4f), 0f);
-            }
-            Solid("Lockers", new Vector3(-1.6f, 1.02f, 0.8f), new Vector3(0.72f, 2.04f, 1.8f));
 
             // Galley, rear and middle right
             interior.Box(assets.wall, new Vector3(1.6f, 1.02f, -4.15f), new Vector3(0.7f, 2.0f, 1.3f), 0.02f);
@@ -297,6 +291,7 @@ namespace SpaceGame.EditorTools
                 Quaternion lean = Quaternion.Euler(0f, 0f, side * 42f);
                 foreach (Vector2 run in new[] { new Vector2(-8.3f, -5.3f), new Vector2(-4.7f, -2.6f), new Vector2(-2.2f, -0.4f), new Vector2(0f, 1.7f) })
                 {
+                    if (side < 0f && run.x == 0f) continue; // airlock
                     var center = new Vector3(side * 1.68f, 2.1f, (run.x + run.y) * 0.5f);
                     strips.Box(assets.lightStrip, center, new Vector3(0.09f, 0.03f, run.y - run.x), lean, 0.01f);
                 }
@@ -401,6 +396,7 @@ namespace SpaceGame.EditorTools
             var effects = ship.gameObject.AddComponent<ShipEffects>();
             effects.ship = Flight;
             effects.cameraRig = cameraRig;
+            effects.spacewalk = player.GetComponent<Spacewalk>();
             effects.exhausts = exhausts.ToArray();
             effects.nozzles = MeshObject(ship, "Engine Nozzles", nozzles);
             effects.engineLoop = Sound(ship, "Audio/engine_loop.wav", 0.1f, 0f);
@@ -423,16 +419,18 @@ namespace SpaceGame.EditorTools
 
         // ---------------------------------------------------------------- Helpers
 
-        void Door(string name, float z)
+        SlidingDoor Door(string name, Vector3 position, Quaternion rotation)
         {
             Transform frame = Child(ship, name);
-            frame.localPosition = new Vector3(0f, 0f, z);
+            frame.localPosition = position;
+            frame.localRotation = rotation;
             var door = frame.gameObject.AddComponent<SlidingDoor>();
             door.player = player;
             door.leftLeaf = DoorLeaf(frame, -1f);
             door.rightLeaf = DoorLeaf(frame, 1f);
             door.sound = Sound(frame, "Audio/door.wav", 0.5f, 1f);
             door.travel = DoorWidth * 0.5f + 0.01f;
+            return door;
         }
 
         Transform DoorLeaf(Transform frame, float side)

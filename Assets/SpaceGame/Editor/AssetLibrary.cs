@@ -14,7 +14,7 @@ namespace SpaceGame.EditorTools
         // Ship interior
         public readonly Material wall, wallDark, floor, trim, fabric, accent, lightStrip, screen, console;
         // Ship exterior
-        public readonly Material hull, hullDark, hullAccent, engineGlow, exhaust, glass;
+        public readonly Material hull, hullDark, hullAccent, engineGlow, exhaust, glass, tetherGlow, tetherLine;
         // Space
         public readonly Material rock, planet, moon, gasGiant, planetAir, giantAir, rings, beaconGlow, reactor, dust, sky;
 
@@ -42,6 +42,8 @@ namespace SpaceGame.EditorTools
             engineGlow = Glow("Engine Glow", new Color(0.35f, 0.75f, 1f), 5f);
             exhaust = Custom("Exhaust", "SpaceGame/Exhaust");
             glass = Custom("Glass", "SpaceGame/Glass");
+            tetherGlow = Glow("Tether Glow", new Color(0.2f, 1f, 0.45f), 2.5f);
+            tetherLine = Lit("Tether Line", new Color(0.95f, 0.75f, 0.2f), 0f, 0.3f);
 
             rock = Lit("Rock", new Color(0.52f, 0.48f, 0.44f), 0f, 0.12f, "Rock", 14f);
             planet = Lit("Planet", Color.white, 0f, 0.3f, "Planet", 1f);

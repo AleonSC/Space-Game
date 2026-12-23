@@ -61,6 +61,9 @@ namespace SpaceGame.EditorTools
             new Section(6.4f, 0.6f, 0.82f, 0.46f, 0.0f, 0.2f, 0.68f, 0.82f)
         };
 
+        /// <summary>The airlock replaces the left side of this section.</summary>
+        const int AirlockSection = 3;
+
         static readonly Section NoseTip = new Section(7.5f, 0.3f, 0.42f, 0.24f, 0.18f, 0.26f, 0.46f, 0.54f);
 
         readonly AssetLibrary assets;
@@ -78,7 +81,8 @@ namespace SpaceGame.EditorTools
         {
             for (int i = 0; i < Inner.Length - 1; i++)
                 for (int side = 0; side < 8; side++)
-                    Panel(i, (Side)side);
+                    if (i != AirlockSection || side < (int)Side.HighLeft)
+                        Panel(i, (Side)side);
 
             solid.Polygon(assets.wallDark, Inner[0].Points, Vector3.forward);
             solid.Polygon(assets.wallDark, Inner[Inner.Length - 1].Points, Vector3.back);
@@ -223,13 +227,18 @@ namespace SpaceGame.EditorTools
             solid.Extrude(assets.wallDark, right, depth);
             solid.Extrude(assets.wallDark, above, depth);
 
-            // Door surround
-            foreach (float face in new[] { -1f, 1f })
+            DoorSurround(solid, assets.accent, z - thickness * 0.5f, z + thickness * 0.5f);
+        }
+
+        /// <summary>Trim round both sides of a doorway in a wall between z = rear and z = front.</summary>
+        public static void DoorSurround(MeshBuilder mesh, Material material, float rear, float front)
+        {
+            float half = ShipBuilder.DoorWidth * 0.5f, top = ShipBuilder.DoorHeight;
+            foreach (float at in new[] { rear - 0.02f, front + 0.02f })
             {
-                float at = z + face * (thickness * 0.5f + 0.02f);
-                solid.Box(assets.accent, new Vector3(-half - 0.05f, top * 0.5f, at), new Vector3(0.1f, top, 0.06f));
-                solid.Box(assets.accent, new Vector3(half + 0.05f, top * 0.5f, at), new Vector3(0.1f, top, 0.06f));
-                solid.Box(assets.accent, new Vector3(0f, top + 0.05f, at), new Vector3(half * 2f + 0.2f, 0.1f, 0.06f));
+                mesh.Box(material, new Vector3(-half - 0.05f, top * 0.5f, at), new Vector3(0.1f, top, 0.06f));
+                mesh.Box(material, new Vector3(half + 0.05f, top * 0.5f, at), new Vector3(0.1f, top, 0.06f));
+                mesh.Box(material, new Vector3(0f, top + 0.05f, at), new Vector3(half * 2f + 0.2f, 0.1f, 0.06f));
             }
         }
 

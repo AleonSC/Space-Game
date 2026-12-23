@@ -21,6 +21,7 @@ namespace SpaceGame.EditorTools
 
             Transform canvas = root.transform;
             var hud = root.AddComponent<Hud>();
+            BuildSuitPanel(canvas, hud);
 
             hud.crosshair = Picture(canvas, "Crosshair", "dot", Center, Vector2.zero, new Vector2(8f, 8f), Line).gameObject;
             hud.prompt = OverlayLabel(canvas, "Prompt", 28, TextAnchor.MiddleCenter);
@@ -38,8 +39,24 @@ namespace SpaceGame.EditorTools
 
             BuildFlightPanel(canvas, hud);
             BuildTargetMarker(canvas, hud);
+            hud.blackout = Picture(canvas, "Blackout", null, Center, Vector2.zero, Vector2.zero, Color.clear);
+            Stretch(hud.blackout.rectTransform);
+            hud.message.transform.SetAsLastSibling();
             BuildPausePanel(canvas, hud);
             return hud;
+        }
+
+        /// <summary>Helmet visor and suit gauges. Built first, so everything else is drawn over the visor.</summary>
+        static void BuildSuitPanel(Transform canvas, Hud hud)
+        {
+            Image visor = Picture(canvas, "Suit Panel", "visor", Center, Vector2.zero, Vector2.zero, Color.white);
+            Stretch(visor.rectTransform);
+            hud.suitPanel = visor.gameObject;
+
+            hud.tetherLabel = OverlayLabel(visor.transform, "Tether", 26, TextAnchor.LowerCenter);
+            Place(hud.tetherLabel.rectTransform, Bottom, new Vector2(0f, 84f), new Vector2(700f, 40f));
+            hud.oxygenFill = Bar(visor.transform, "OXYGEN", new Vector2(-170f, 48f), out hud.oxygenLabel);
+            hud.fuelFill = Bar(visor.transform, "RCS FUEL", new Vector2(170f, 48f), out hud.fuelLabel);
         }
 
         static void BuildFlightPanel(Transform canvas, Hud hud)
@@ -56,8 +73,8 @@ namespace SpaceGame.EditorTools
 
             hud.speed = OverlayLabel(rect, "Speed", 38, TextAnchor.LowerCenter);
             Place(hud.speed.rectTransform, Bottom, new Vector2(0f, 92f), new Vector2(700f, 100f));
-            hud.throttleFill = Bar(rect, "THROTTLE", new Vector2(-170f, 48f));
-            hud.hullFill = Bar(rect, "HULL", new Vector2(170f, 48f));
+            hud.throttleFill = Bar(rect, "THROTTLE", new Vector2(-170f, 48f), out _);
+            hud.hullFill = Bar(rect, "HULL", new Vector2(170f, 48f), out _);
         }
 
         static void BuildTargetMarker(Transform canvas, Hud hud)
@@ -81,14 +98,14 @@ namespace SpaceGame.EditorTools
             hud.pausePanel = shade.gameObject;
         }
 
-        static Image Bar(Transform parent, string name, Vector2 position)
+        static Image Bar(Transform parent, string name, Vector2 position, out Text label)
         {
             var size = new Vector2(300f, 12f);
             Image back = Picture(parent, name, null, Bottom, position, size, Shade);
             Image fill = Picture(back.transform, "Fill", "bar", Center, Vector2.zero, size, Line);
             fill.type = Image.Type.Filled;
             fill.fillMethod = Image.FillMethod.Horizontal;
-            Text label = OverlayLabel(back.transform, "Label", 16, TextAnchor.UpperCenter);
+            label = OverlayLabel(back.transform, "Label", 16, TextAnchor.UpperCenter);
             label.text = name;
             Place(label.rectTransform, Bottom, new Vector2(0f, -4f), new Vector2(300f, 24f));
             label.rectTransform.pivot = new Vector2(0.5f, 1f);

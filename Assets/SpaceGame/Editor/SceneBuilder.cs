@@ -15,10 +15,17 @@ namespace SpaceGame.EditorTools
     {
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
+        /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
+        const string Version = "2";
+        const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
+        const string AskedKey = "SpaceGame.AskedToRebuild";
+
+        static bool Outdated => !File.Exists(VersionPath) || File.ReadAllText(VersionPath) != Version;
+
         [InitializeOnLoadMethod]
-        static void BuildOnFirstOpen()
+        static void CheckOnLoad()
         {
-            if (File.Exists(ScenePath) || Application.isBatchMode) return;
+            if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
             EditorApplication.update += WaitForEditor;
         }
 
@@ -26,16 +33,24 @@ namespace SpaceGame.EditorTools
         {
             if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
             EditorApplication.update -= WaitForEditor;
-            if (!File.Exists(ScenePath)) Build();
+            if (!File.Exists(ScenePath))
+            {
+                Build();
+            }
+            else if (Outdated && !SessionState.GetBool(AskedKey, false))
+            {
+                SessionState.SetBool(AskedKey, true);
+                AskToRebuild("The game has changed since Main.unity was built. Rebuild it now?");
+            }
         }
 
         [MenuItem("Space Game/Rebuild Scene")]
-        static void Rebuild()
+        static void Rebuild() => AskToRebuild("This replaces Main.unity and the generated meshes.");
+
+        static void AskToRebuild(string reason)
         {
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            if (EditorUtility.DisplayDialog("Rebuild scene?",
-                    "This replaces Main.unity and the generated meshes. Manual changes to the scene will be lost.",
-                    "Rebuild", "Cancel"))
+            if (EditorUtility.DisplayDialog("Rebuild scene?", reason + " Manual changes to the scene will be lost.", "Rebuild", "Cancel") &&
+                EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 Build();
         }
 
@@ -59,7 +74,7 @@ namespace SpaceGame.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var assets = new AssetLibrary();
 
-            Transform player = BuildPlayer(out PlayerController controller, out Interactor interactor);
+            Transform player = BuildPlayer(assets, out PlayerController controller, out Interactor interactor);
             CameraRig rig = BuildCamera(controller.head);
 
             var ship = new ShipBuilder(assets, player, rig);
@@ -84,11 +99,14 @@ namespace SpaceGame.EditorTools
             mission.recoverSound.playOnAwake = false;
             mission.recoverSound.volume = 0.6f;
             ship.Display.mission = mission;
+            ship.Airlock.hud = hud;
 
             hud.ship = ship.Flight;
             hud.hull = ship.Hull;
             hud.seat = ship.Seat;
             hud.interactor = interactor;
+            hud.spacewalk = interactor.spacewalk;
+            hud.airlock = ship.Airlock;
             hud.mission = mission;
             hud.view = rig.cameraTransform.GetComponent<Camera>();
 
@@ -98,10 +116,12 @@ namespace SpaceGame.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            File.WriteAllText(VersionPath, Version);
             AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
         }
 
-        static Transform BuildPlayer(out PlayerController controller, out Interactor interactor)
+        static Transform BuildPlayer(AssetLibrary assets, out PlayerController controller, out Interactor interactor)
         {
             var player = new GameObject("Player");
             player.transform.position = new Vector3(0f, 0.05f, -2.9f);
@@ -124,7 +144,49 @@ namespace SpaceGame.EditorTools
 
             interactor = player.AddComponent<Interactor>();
             interactor.player = controller;
+            interactor.spacewalk = BuildSuit(assets, player, controller);
             return player.transform;
+        }
+
+        static Spacewalk BuildSuit(AssetLibrary assets, GameObject player, PlayerController controller)
+        {
+            player.layer = Tether.IgnoredLayer;
+
+            var line = new GameObject("Tether Line").AddComponent<LineRenderer>();
+            line.sharedMaterial = assets.tetherLine;
+            line.widthMultiplier = 0.016f;
+            line.numCornerVertices = 3;
+            line.generateLightingData = true;
+            var tether = player.AddComponent<Tether>();
+            tether.line = line;
+
+            Transform lampHolder = ShipBuilder.Child(controller.head, "Helmet Lamp");
+            lampHolder.localPosition = new Vector3(0f, 0.12f, 0.1f);
+            var lamp = lampHolder.gameObject.AddComponent<Light>();
+            lamp.type = LightType.Spot;
+            lamp.spotAngle = 75f;
+            lamp.range = 14f;
+            lamp.intensity = 1.2f;
+            lamp.color = new Color(0.9f, 0.95f, 1f);
+            lamp.shadows = LightShadows.None;
+
+            var suit = player.AddComponent<Spacewalk>();
+            suit.player = controller;
+            suit.tether = tether;
+            suit.helmetLamp = lamp;
+            suit.thrusterSound = Loop(player, "Audio/rcs_loop.wav", 0f);
+            suit.breathingSound = Loop(player, "Audio/breathing.wav", 0.3f);
+            return suit;
+        }
+
+        static AudioSource Loop(GameObject target, string clip, float volume)
+        {
+            var source = target.AddComponent<AudioSource>();
+            source.clip = AssetLibrary.Load<AudioClip>(clip);
+            source.loop = true;
+            source.playOnAwake = false;
+            source.volume = volume;
+            return source;
         }
 
         static CameraRig BuildCamera(Transform anchor)

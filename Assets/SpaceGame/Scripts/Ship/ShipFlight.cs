@@ -61,6 +61,7 @@ namespace SpaceGame
         public bool Boosting { get; private set; }
 
         public float Speed => Velocity.magnitude;
+        public bool AtRest => Speed < 0.5f && Mathf.Abs(Throttle) < 0.01f;
         public bool EnginesOnline => hull == null || !hull.Disabled;
 
         void Awake() => ApplyPose();

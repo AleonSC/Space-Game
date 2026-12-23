@@ -10,6 +10,7 @@ namespace SpaceGame
 
         public ShipFlight ship;
         public CameraRig cameraRig;
+        public Spacewalk spacewalk;
         public Renderer[] exhausts;
         public Renderer nozzles;
         public AudioSource engineLoop;
@@ -45,7 +46,7 @@ namespace SpaceGame
                 exhaust.transform.localScale = new Vector3(1f, 1f, Mathf.Max(0.05f, power * flicker));
             }
 
-            engineLoop.volume = 0.08f + 0.3f * power;
+            engineLoop.volume = spacewalk.Active ? 0f : 0.08f + 0.3f * power; // no sound in vacuum
             engineLoop.pitch = 0.75f + 0.45f * power;
             if (ship.Boosting) cameraRig.Shake(2.3f * Time.deltaTime);
         }

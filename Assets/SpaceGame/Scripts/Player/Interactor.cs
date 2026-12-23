@@ -6,6 +6,7 @@ namespace SpaceGame
     public class Interactor : MonoBehaviour
     {
         public PlayerController player;
+        public Spacewalk spacewalk;
         public float reach = 2.2f;
 
         /// <summary>The usable object under the crosshair, or null.</summary>
@@ -13,7 +14,8 @@ namespace SpaceGame
 
         void Update()
         {
-            Current = player.ControlEnabled && !GameSession.Paused ? Find() : null;
+            bool handsFree = player.ControlEnabled || spacewalk.Active;
+            Current = handsFree && !GameSession.Paused ? Find() : null;
             if (Current != null && GameInput.ConsumeInteract()) Current.Interact(player);
         }
 

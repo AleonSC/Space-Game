@@ -12,6 +12,7 @@ namespace SpaceGame
         static InputActionMap map;
         static InputAction move, lookMouse, lookStick, sprint, jump, interact;
         static InputAction steerStick, throttle, strafeX, strafeY, roll, boost, allStop, freeLook, view, nextTarget;
+        static InputAction reel;
         static InputAction pause, help;
         static int interactConsumedFrame;
 
@@ -35,6 +36,11 @@ namespace SpaceGame
         public static bool FreeLook => freeLook.IsPressed();
         public static bool ViewPressed => view.WasPressedThisFrame();
         public static bool NextTargetPressed => nextTarget.WasPressedThisFrame();
+
+        // Spacewalk
+        public static Vector3 Thrust => new Vector3(Move.x, Strafe.y, Move.y);
+        public static bool Brake => allStop.IsPressed();
+        public static bool Reel => reel.IsPressed();
 
         // General
         public static bool PausePressed => pause.WasPressedThisFrame();
@@ -79,6 +85,8 @@ namespace SpaceGame
             freeLook = Button("Free Look", "<Mouse>/rightButton", "<Gamepad>/leftStickPress");
             view = Button("View", "<Keyboard>/v", "<Gamepad>/buttonNorth");
             nextTarget = Button("Next Target", "<Keyboard>/t", "<Gamepad>/rightStickPress");
+
+            reel = Button("Reel In", "<Keyboard>/r", "<Gamepad>/buttonNorth");
 
             pause = Button("Pause", "<Keyboard>/escape", "<Gamepad>/start");
             help = Button("Help", "<Keyboard>/h", "<Gamepad>/select");
