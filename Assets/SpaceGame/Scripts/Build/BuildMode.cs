@@ -13,6 +13,8 @@ namespace SpaceGame
     public partial class BuildMode : MonoBehaviour
     {
         const float InsideReach = 9f, OutsideReach = 45f;
+        const string Gap = "   ";
+        const int LineLength = 105; // letters that fit in the panel
 
         public PlayerController player;
         public ShipStructure structure;
@@ -204,27 +206,47 @@ namespace SpaceGame
             return index;
         }
 
+        /// <summary>The groups on two lines, and under them what is in the current one.</summary>
         string Describe()
         {
-            var groups = new StringBuilder();
-            var items = new StringBuilder();
-            string current = tools[chosen].group, last = null;
+            var groups = new List<string>();
             foreach (BuildTool tool in tools)
+                if (groups.Count == 0 || groups[groups.Count - 1] != tool.group) groups.Add(tool.group);
+            string current = tools[chosen].group;
+            var text = new StringBuilder("<size=17>");
+            for (int i = 0; i < groups.Count; i++)
             {
-                if (tool.group != last)
-                {
-                    last = tool.group;
-                    Add(groups, last.ToUpper(), last == current);
-                }
-                if (last == current) Add(items, tool.label, held == tool);
+                if (i > 0) text.Append(i == (groups.Count + 1) / 2 ? "\n" : Gap);
+                Add(text, groups[i].ToUpper(), groups[i] == current);
             }
-            return $"<size=17>{groups}</size>\n{(tools[chosen].paint >= 0 ? $"<size=17>{items}</size>" : items.ToString())}";
+            text.Append("</size>\n");
 
-            static void Add(StringBuilder text, string word, bool selected)
+            // A long group is shown in parts that fit on the line
+            bool paint = tools[chosen].paint >= 0;
+            int length = 0, page = 1, shown = 1;
+            var line = new StringBuilder();
+            for (int i = tools.FindIndex(tool => tool.group == current); i < tools.Count && tools[i].group == current; i++)
             {
-                if (text.Length > 0) text.Append("   ");
-                text.Append(selected ? $"<color=#ffb060>{word}</color>" : word);
+                string label = tools[i].label;
+                if (length > 0 && length + label.Length > (paint ? 2 : 1) * LineLength)
+                {
+                    page++;
+                    length = 0;
+                    if (i <= chosen) line.Clear();
+                }
+                if (i == chosen) shown = page;
+                if (i <= chosen || page == shown)
+                {
+                    if (line.Length > 0) line.Append(Gap);
+                    Add(line, label, held == tools[i]);
+                }
+                length += label.Length + Gap.Length;
             }
+            text.Append(paint ? $"<size=17>{line}</size>" : line.ToString());
+            if (page > 1) text.Append($"{Gap}<size=17>{shown} / {page}</size>");
+            return text.ToString();
+
+            static void Add(StringBuilder text, string word, bool selected) => text.Append(selected ? $"<color=#ffb060>{word}</color>" : word);
         }
 
         void EmptyHand()

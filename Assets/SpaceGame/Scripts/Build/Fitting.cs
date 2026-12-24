@@ -16,6 +16,8 @@ namespace SpaceGame
         public Mount mount;
         [Tooltip("Can stand on top of other furniture.")]
         public bool small;
+        [Tooltip("Has parts that change with the chosen colour.")]
+        public bool colored;
         [Tooltip("The space it takes up.")]
         public Bounds[] boxes;
 

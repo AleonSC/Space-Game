@@ -113,7 +113,7 @@ namespace SpaceGame.EditorTools
 
         static void BuildCatalogue(Transform canvas, Hud hud)
         {
-            Image shade = Picture(canvas, "Build Panel", null, Bottom, new Vector2(0f, 36f), new Vector2(1280f, 100f), Shade);
+            Image shade = Picture(canvas, "Build Panel", null, Bottom, new Vector2(0f, 36f), new Vector2(1280f, 116f), Shade);
             hud.buildPanel = shade.gameObject;
             hud.catalogue = OverlayLabel(shade.transform, "Catalogue", 24, TextAnchor.MiddleCenter);
             hud.catalogue.lineSpacing = 1.25f;

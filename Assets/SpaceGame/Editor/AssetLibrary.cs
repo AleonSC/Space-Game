@@ -88,6 +88,8 @@ namespace SpaceGame.EditorTools
             picture.SetTextureOffset("_BaseMap", new Vector2(0.5f, 0.5f));
             // These are only for the models from Blender, which look them up by name
             Lit("Wood", new Color(0.56f, 0.34f, 0.19f), 0f, 0.45f, "Wood", 0.6f);
+            Lit("Dark Wood", new Color(0.36f, 0.21f, 0.12f), 0f, 0.45f, "Wood", 0.6f);
+            Lit("Light Wood", new Color(0.74f, 0.54f, 0.33f), 0f, 0.45f, "Wood", 0.6f);
             Lit("Brass", new Color(0.78f, 0.56f, 0.24f), 0.85f, 0.65f);
             Lit("Paper", new Color(0.80f, 0.74f, 0.60f), 0f, 0.2f);
             Lit("Ceramic", new Color(0.82f, 0.81f, 0.78f), 0f, 0.75f);
@@ -103,6 +105,7 @@ namespace SpaceGame.EditorTools
             Glow("Crystal", new Color(0.35f, 0.45f, 1f), 0.45f);
             Glow("Neon Pink", new Color(1f, 0.15f, 0.50f), 2.6f);
             Glow("Neon Blue", new Color(0.15f, 0.60f, 1f), 2.6f);
+            Paint();
             hologram = Ghost("Hologram", new Color(0.3f, 0.85f, 1.3f, 0.55f));
             ghost = Ghost("Preview", new Color(0.25f, 1.1f, 0.55f, 0.5f));
             blockedGhost = Ghost("Preview Blocked", new Color(1.3f, 0.2f, 0.12f, 0.5f));
@@ -151,6 +154,18 @@ namespace SpaceGame.EditorTools
             relayStyle = Worn("Relay", new Color(0.62f, 0.65f, 0.64f), new Color(0.19f, 0.22f, 0.23f), new Color(0.08f, 0.40f, 0.44f), new Color(0.74f, 0.75f, 0.74f));
             refineryStyle = Worn("Refinery", new Color(0.62f, 0.47f, 0.33f), new Color(0.23f, 0.17f, 0.13f), new Color(0.85f, 0.56f, 0.07f), new Color(0.72f, 0.50f, 0.32f));
             observatoryStyle = Worn("Observatory", new Color(0.42f, 0.48f, 0.62f), new Color(0.13f, 0.15f, 0.23f), new Color(0.66f, 0.46f, 0.20f), new Color(0.46f, 0.50f, 0.60f));
+        }
+
+        /// <summary>All colours of the models from Custom Story Maker in one. Blender/storymaker.py makes the textures.</summary>
+        static void Paint()
+        {
+            Material paint = Lit("Paint", Color.white, 1f, 1f, "Palette");
+            paint.SetTexture("_MetallicGlossMap", Load<Texture2D>("Textures/PaletteSurface.png"));
+            paint.EnableKeyword("_METALLICSPECGLOSSMAP");
+            paint.SetTexture("_EmissionMap", Load<Texture2D>("Textures/PaletteGlow.png"));
+            paint.SetColor("_EmissionColor", Color.white * 1.6f); // as BRIGHTEST in that script
+            paint.EnableKeyword("_EMISSION");
+            paint.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         }
 
         static WornStyle Worn(string name, Color wall, Color dark, Color accent, Color hull) => new WornStyle

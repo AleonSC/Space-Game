@@ -5,6 +5,7 @@
 *.meta text eol=lf
 *.png binary
 *.fbx binary
+*.gz binary
 *.wav binary
 *.ogg binary
 *.mp3 binary

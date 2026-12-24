@@ -27,9 +27,7 @@ namespace SpaceGame
             FittingData item = target.item;
             Fitting type = Kit.Find(item.item);
             ShowItem(type, item.position, item.turn, false, item);
-            Prompt = type.label + (type.mount == Mount.Wall
-                ? "\n[Click] move    [C] colour    [X] remove"
-                : "\n[Click] move    [R] turn    [C] colour    [X] remove");
+            Prompt = $"{type.label}\n[Click] move{TurnKey(type)}{ColorKey(type)}    [X] remove";
 
             if (GameInput.PlacePressed)
             {
@@ -47,7 +45,7 @@ namespace SpaceGame
             {
                 Turn(item, type);
             }
-            else if (GameInput.PaintPressed)
+            else if (GameInput.PaintPressed && type.colored)
             {
                 Tell(structure.Change(plan => item.color = (item.color + 1) % Kit.itemColors.Length));
             }
@@ -56,6 +54,9 @@ namespace SpaceGame
                 Remove(item);
             }
         }
+
+        static string TurnKey(Fitting type) => type.mount == Mount.Wall ? "" : "    [R] turn";
+        static string ColorKey(Fitting type) => type.colored ? "    [C] colour" : "";
 
         void Turn(FittingData item, Fitting type)
         {
@@ -87,11 +88,10 @@ namespace SpaceGame
                 turn = Mathf.Repeat(Mathf.Round(turn / TurnStep + 1f) * TurnStep, 360f);
                 turnedByHand = true;
             }
-            if (GameInput.PaintPressed) itemColor = (itemColor + 1) % Kit.itemColors.Length;
+            if (GameInput.PaintPressed && type.colored) itemColor = (itemColor + 1) % Kit.itemColors.Length;
 
-            string name = $"{type.label}: {Kit.itemColors[itemColor].name}";
-            string keys = (type.mount == Mount.Wall ? "" : "    [R] turn") +
-                          (movedItem == null ? "    [C] colour    [Right click] cancel" : "    [C] colour    [X] remove    [Right click] put back");
+            string name = type.colored ? $"{type.label}: {Kit.itemColors[itemColor].name}" : type.label;
+            string keys = TurnKey(type) + ColorKey(type) + (movedItem == null ? "    [Right click] cancel" : "    [X] remove    [Right click] put back");
             if (movedItem != null && GameInput.RemovePressed)
             {
                 FittingData item = movedItem;
