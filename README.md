@@ -8,6 +8,7 @@ Stop the ship and use the airlock to go outside: floating in space, or down the 
 Or stay inside and send a drone out from a drone station.
 Three abandoned space stations are out there. Dock with **G**, float in, and find out what happened.
 Now and then a UFO flies by and watches you from a distance.
+You are not alone on board: Iris, an android, lives on the ship. Press **F** to talk.
 Get too close to the black hole and you fall in, to whatever is inside.
 
 ## Open it
@@ -194,6 +195,8 @@ The music changes with where you are. To replace it, put mp3, ogg or wav files i
   the look on the **Tesseract** material.
 - Music: how loud it is and how fast it changes on the **Game** object (`Music`).
 - New furniture: `Editor/ShipBuilder.Furniture.cs`.
+- Iris: what it says and how it moves is in `Scripts/Crew/CrewMember.cs`, how it finds its way through the ship in `Scripts/Build/ShipWalk.cs`.
+  The model is `Models/Android.blend`. `Models/android.py` makes it, with its animations, and exports it to the game.
 - The default ship and the rules for attaching parts: `Scripts/Build/ShipPlan.cs`. Kinds of blocks and colours: `Scripts/Build/Block.cs`.
   The largest size: `BlockGrid.Limits`. Sizes and power of the parts: `Scripts/Build/ShipPart.cs`, their models: `Editor/ShipBuilder.Kit.cs`.
 - `Editor/`: code that models the ship, planets and HUD and builds the scene.

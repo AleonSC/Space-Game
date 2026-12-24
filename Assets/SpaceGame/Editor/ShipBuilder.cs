@@ -47,6 +47,7 @@ namespace SpaceGame.EditorTools
         public WarpDrive Warp { get; }
         public LandingGear Gear { get; }
         public Docking Docking { get; }
+        public CrewMember Crew { get; private set; }
 
         public ShipBuilder(AssetLibrary assets, Transform player, CameraRig cameraRig)
         {
@@ -96,6 +97,7 @@ namespace SpaceGame.EditorTools
             Structure.player = player.GetComponent<PlayerController>();
             Structure.flight = Flight;
             Structure.chaseView = Chase;
+            BuildCrew();
             Structure.windows = new[] { new Vector3(-1.87f, 1.33f, 3.54f), new Vector3(1.87f, 1.33f, 3.54f), new Vector3(0f, 1.6f, 5.2f) };
         }
 
