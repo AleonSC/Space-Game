@@ -54,6 +54,13 @@ namespace SpaceGame.EditorTools
                 FileUtil.DeleteFileOrDirectory(ShipStructure.SavePath);
         }
 
+        [MenuItem("Space Game/Delete Station Progress")]
+        static void DeleteStationProgress()
+        {
+            if (EditorUtility.DisplayDialog("Delete station progress?", "The derelict stations start as new, without what you found there.", "Delete", "Cancel"))
+                FileUtil.DeleteFileOrDirectory(StationSave.SavePath);
+        }
+
         static void AskToRebuild(string reason)
         {
             if (EditorUtility.DisplayDialog("Rebuild scene?", reason + " Manual changes to the scene will be lost.", "Rebuild", "Cancel") &&

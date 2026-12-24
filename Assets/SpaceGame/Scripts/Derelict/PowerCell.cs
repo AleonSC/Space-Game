@@ -11,6 +11,12 @@ namespace SpaceGame
 
         Vector3 place;
 
+        public bool Taken
+        {
+            get => !gameObject.activeSelf;
+            set => gameObject.SetActive(!value);
+        }
+
         public override string Prompt => "Take the power cell";
 
         void Awake() => place = transform.localPosition;
@@ -24,12 +30,11 @@ namespace SpaceGame
 
         public override void Interact(PlayerController player)
         {
-            station.TakeCell();
+            station.TakeCell(this);
             sound.Play();
             hud.ShowMessage(station.Cells < station.cellsNeeded
                 ? $"Power cell {station.Cells} of {station.cellsNeeded}"
                 : "That should be enough for the generator.", 5f);
-            gameObject.SetActive(false);
         }
     }
 }

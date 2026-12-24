@@ -27,10 +27,12 @@ namespace SpaceGame
         public override string Prompt => Missing > 0 ? $"Generator: {Missing} power cell{(Missing > 1 ? "s" : "")} missing" : "Restart the generator";
         public override bool Available => !station.Powered && spacewalk.Active;
 
-        void Awake()
+        // Not in Awake, because the station may still have to find out that it already has power
+        void Start()
         {
-            glow.enabled = core.enabled = false;
-            ShowCells(cells.Length - station.cellsNeeded);
+            glow.enabled = core.enabled = station.Powered;
+            ShowCells(station.Powered ? cells.Length : cells.Length - station.cellsNeeded);
+            if (station.Powered) spin = topSpin;
         }
 
         public override void Interact(PlayerController player)

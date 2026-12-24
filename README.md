@@ -127,6 +127,9 @@ Put a **Drone station** in a room (Engineering, or build a **Drone bay**). Stop 
 There is one refill for the suit near each generator. If the oxygen runs out, you wake up in your airlock,
 and what you found stays found. To leave, close the airlock and press **G** in the pilot's seat.
 
+Your progress and the rewards are saved by themselves, in `stations.json` in Unity's save folder.
+**Space Game > Delete Station Progress** starts over.
+
 ### Black hole
 
 | Distance to the centre | |

@@ -66,10 +66,11 @@ namespace SpaceGame
         {
             if (!falling)
             {
+                if (!station.Still) return; // the floor can't be found while everything moves
                 falling = true;
                 velocity = Vector3.zero;
                 Vector3 from = transform.position;
-                ground = Physics.Raycast(new Ray(from, Vector3.down), out RaycastHit floor, 20f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                ground = Physics.Raycast(new Ray(from, -station.transform.up), out RaycastHit floor, 20f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                     ? transform.localPosition.y - floor.distance : 0f;
             }
             velocity.y -= 9.81f * dt;

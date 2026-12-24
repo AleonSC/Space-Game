@@ -7,10 +7,12 @@ namespace SpaceGame
     /// An abandoned space station. Without power it is dark, there is no air and everything floats.
     /// Restarting the generator brings back light, air and gravity, and opens the sealed doors.
     /// It must not move within its <see cref="CelestialBody"/>. The ship docks with <see cref="Docking"/>.
+    /// Everything the player does here is saved right away, by <see cref="StationSave"/>.
     /// </summary>
     public class Derelict : MonoBehaviour
     {
         const float Solid = 3500f; // metres from the ship. The drone gets this far.
+        const float LightUpSeconds = 8f;
 
         static readonly List<Derelict> all = new List<Derelict>();
         public static IReadOnlyList<Derelict> All => all;
@@ -45,6 +47,8 @@ namespace SpaceGame
         public bool Powered { get; private set; }
         /// <summary>The player has taken what is worth taking.</summary>
         public bool Salvaged { get; private set; }
+        /// <summary>It does not move, as seen from the ship.</summary>
+        public bool Still => ship.AtRest;
 
         /// <summary>What to do here next.</summary>
         public string Goal =>
@@ -61,6 +65,9 @@ namespace SpaceGame
         }
 
         CelestialBody body;
+        PowerCell[] powerCells;
+        OxygenBottle bottle;
+        Salvage salvage;
         Vector3 portOffset, middleOffset;
         Quaternion portRotation;
         float sincePower;
@@ -80,8 +87,48 @@ namespace SpaceGame
             portRotation = Quaternion.identity;
             for (Transform t = port; t != body.transform; t = t.parent) portRotation = t.localRotation * portRotation;
             foreach (StationLight lamp in lights) lamp.Show(0f);
+            powerCells = inside.GetComponentsInChildren<PowerCell>(true);
+            bottle = inside.GetComponentInChildren<OxygenBottle>(true);
+            salvage = inside.GetComponentInChildren<Salvage>(true);
+            Restore(StationSave.Read(label));
             inside.SetActive(false);
         }
+
+        // ---------------------------------------------------------------- Saving
+
+        public StationRecord Record()
+        {
+            var record = new StationRecord { label = label, powered = Powered, salvaged = Salvaged, refilled = bottle.Empty };
+            for (int i = 0; i < powerCells.Length; i++)
+                if (powerCells[i].Taken) record.cells.Add(i);
+            return record;
+        }
+
+        void Save() => StationSave.Write(all);
+
+        /// <param name="record">From an earlier session. Can be null.</param>
+        void Restore(StationRecord record)
+        {
+            if (record == null) return;
+            for (int i = 0; i < powerCells.Length; i++)
+            {
+                if (!record.cells.Contains(i)) continue;
+                powerCells[i].Taken = true;
+                Cells++;
+            }
+            bottle.Empty = record.refilled;
+            if (record.powered)
+            {
+                SwitchOn();
+                sincePower = LightUpSeconds + 1f; // it was long ago
+                foreach (StationLight lamp in lights) lamp.Show(sincePower);
+            }
+            if (!record.salvaged) return;
+            Salvaged = true;
+            salvage.Restore();
+        }
+
+        // ---------------------------------------------------------------- Playing
 
         void OnEnable() => all.Add(this);
         void OnDisable() => all.Remove(this);
@@ -112,11 +159,32 @@ namespace SpaceGame
             if (!Powered) hud.ShowMessage($"{label}. No power, no air, no gravity. Find the generator.", 7f);
         }
 
-        public void TakeCell() => Cells++;
+        public void TakeCell(PowerCell cell)
+        {
+            cell.Taken = true;
+            Cells++;
+            Save();
+        }
 
-        public void TakeSalvage() => Salvaged = true;
+        public void TakeSalvage()
+        {
+            Salvaged = true;
+            Save();
+        }
+
+        public void EmptyBottle()
+        {
+            bottle.Empty = true;
+            Save();
+        }
 
         public void PowerUp()
+        {
+            SwitchOn();
+            Save();
+        }
+
+        void SwitchOn()
         {
             Powered = true;
             foreach (SlidingDoor door in doors) door.mode = DoorMode.Automatic;
@@ -127,13 +195,12 @@ namespace SpaceGame
         /// <summary>One lamp after the other, starting at the generator.</summary>
         void LightUp()
         {
-            const float metresPerSecond = 7f, slowest = 8f;
-            if (sincePower > slowest) return;
-            float before = sincePower;
+            const float metresPerSecond = 7f;
+            if (sincePower > LightUpSeconds) return;
             sincePower += Time.deltaTime;
             foreach (StationLight lamp in lights)
                 lamp.Show(sincePower - 1.2f - (lamp.transform.position - generator.transform.position).magnitude / metresPerSecond);
-            if (before <= slowest && sincePower > slowest) reflections.RenderProbe();
+            if (sincePower > LightUpSeconds) reflections.RenderProbe();
         }
 
         void Groan()

@@ -31,6 +31,13 @@ namespace SpaceGame
             hud.ShowMessage(Apply(), 8f);
         }
 
+        /// <summary>It was taken in an earlier session.</summary>
+        public void Restore()
+        {
+            model.SetActive(false);
+            Apply();
+        }
+
         /// <returns>What the player has gained.</returns>
         string Apply()
         {

@@ -432,20 +432,6 @@ namespace SpaceGame
             return null;
         }
 
-        void Save()
-        {
-            try
-            {
-                // Write a new file first, so a crash halfway never damages the old one.
-                string fresh = SavePath + ".new";
-                File.WriteAllText(fresh, plan.ToJson());
-                File.Copy(fresh, SavePath, true);
-                File.Delete(fresh);
-            }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
-            {
-                Debug.LogWarning($"The ship could not be saved: {error.Message}");
-            }
-        }
+        void Save() => SaveFile.Write(SavePath, plan.ToJson(), "ship");
     }
 }

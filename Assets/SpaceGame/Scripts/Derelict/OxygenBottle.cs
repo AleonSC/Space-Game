@@ -11,15 +11,18 @@ namespace SpaceGame
         public GameObject lamp;
         public AudioSource sound;
 
-        bool empty;
+        public bool Empty
+        {
+            get => !lamp.activeSelf;
+            set => lamp.SetActive(!value);
+        }
 
         public override string Prompt => "Fill up the suit";
-        public override bool Available => !empty && spacewalk.Active;
+        public override bool Available => !Empty && spacewalk.Active;
 
         public override void Interact(PlayerController player)
         {
-            empty = true;
-            lamp.SetActive(false);
+            GetComponentInParent<Derelict>().EmptyBottle();
             spacewalk.Refill();
             sound.Play();
             hud.ShowMessage("Oxygen and fuel are full again.", 4f);
