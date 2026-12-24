@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SpaceGame
@@ -38,7 +39,7 @@ namespace SpaceGame
             if (!briefed && seat.Occupied)
             {
                 briefed = true;
-                hud.ShowMessage("Recover the survey beacons. Follow the orange marker.", 7f);
+                if (Recovered < Total) hud.ShowMessage("Recover the survey beacons. Follow the orange marker.", 7f);
             }
 
             if (seat.Occupied && !GameSession.Paused && GameInput.NextTargetPressed && NavPoint.All.Count > 0)
@@ -56,6 +57,27 @@ namespace SpaceGame
                 ? "All beacons recovered. The system is yours to explore."
                 : $"{beacon.Label} recovered ({Recovered}/{Total})", 5f);
             if (Target == null || !Target.isActiveAndEnabled) SelectNearestBeacon();
+            FlightSave.Write(seat.ship);
+        }
+
+        /// <summary>Their labels.</summary>
+        public List<string> FoundBeacons()
+        {
+            var found = new List<string>();
+            foreach (Beacon beacon in beacons)
+                if (beacon.Found) found.Add(beacon.Label);
+            return found;
+        }
+
+        /// <param name="found">The labels of what was found in earlier sessions.</param>
+        public void Restore(List<string> found)
+        {
+            foreach (Beacon beacon in beacons)
+            {
+                if (beacon.Found || !found.Contains(beacon.Label)) continue;
+                beacon.Found = true;
+                Recovered++;
+            }
         }
 
         /// <summary>The closest beacon that still has to be recovered, or null.</summary>

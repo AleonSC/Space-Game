@@ -77,6 +77,24 @@ namespace SpaceGame
             Reanchor(Vector3.zero);
         }
 
+        /// <summary>Where a place in universe space is from something close to it. Goes with <see cref="Restore"/>.</summary>
+        public Vector3d Locate(Vector3 position, out CelestialBody from)
+        {
+            from = anchor;
+            return offset + position;
+        }
+
+        /// <summary>Goes to another moment, and starts universe space at a place close to a body.</summary>
+        public void Restore(double time, CelestialBody from, Vector3d place)
+        {
+            Time = time;
+            foreach (CelestialBody body in bodies) body.MoveTo(Time);
+            anchor = from;
+            offset = place;
+            Reanchor(Vector3.zero);
+            Place(Vector3.zero);
+        }
+
         /// <summary>Lets time pass. Universe space goes along with what is close to the ship.</summary>
         public void Advance(float dt, Vector3 position)
         {

@@ -14,17 +14,23 @@ namespace SpaceGame
         public Drone drone;
 
         public event Action<Beacon> Recovered;
-        public string Label => nav.label;
+        public string Label => Nav.label;
+
+        public bool Found
+        {
+            get => !gameObject.activeSelf;
+            set => gameObject.SetActive(!value);
+        }
 
         NavPoint nav;
 
-        void Awake() => nav = GetComponent<NavPoint>();
+        NavPoint Nav => nav != null ? nav : nav = GetComponent<NavPoint>();
 
         void Update()
         {
-            bool reached = nav.Distance <= recoverDistance || IsNear(player, reachOnFoot) || drone.Out && IsNear(drone.transform, reachOfDrone);
+            bool reached = Nav.Distance <= recoverDistance || IsNear(player, reachOnFoot) || drone.Out && IsNear(drone.transform, reachOfDrone);
             if (!reached) return;
-            gameObject.SetActive(false);
+            Found = true;
             Recovered?.Invoke(this);
         }
 

@@ -23,5 +23,12 @@ namespace SpaceGame
             Integrity = Mathf.Min(100f, Integrity + amount);
             if (Integrity >= 25f) Disabled = false;
         }
+
+        /// <summary>As it was in an earlier session.</summary>
+        public void Restore(float integrity, bool disabled)
+        {
+            Integrity = Mathf.Clamp(integrity, 0f, 100f);
+            Disabled = disabled || Integrity <= 0f;
+        }
     }
 }

@@ -20,6 +20,17 @@ If Unity asks to rebuild the scene after an update, choose **Rebuild**.
 
 Commit the files Unity adds after the first open (`Scenes`, `Generated`, `Settings`, `ProjectSettings`).
 
+## Saving
+
+The game saves by itself, while you play and when you quit. You wake up on board, with the ship where you left it:
+still landed or docked, or standing still in space. The files are in Unity's save folder.
+
+| File | Keeps | Start over with |
+|---|---|---|
+| `ship.json` | The ship you built | **Space Game > Delete Saved Ship** |
+| `stations.json` | What you did in the derelict stations, and the rewards | **Space Game > Delete Station Progress** |
+| `flight.json` | Where the ship is, damage to the hull, and the beacons you found | **Space Game > Delete Flight Progress** |
+
 ## Controls
 
 | On foot | | Flying | |
@@ -80,7 +91,6 @@ Press **B** in the cockpit for the deck plan. In a room, **B** is for furniture 
 - Click walls between rooms for a door, an open passage or no way through.
   To close an open passage again, look at its edge.
 - Look at a wall, the floor or the ceiling and press C for other colours and light.
-- The ship is saved by itself, in `ship.json` in Unity's save folder. **Space Game > Delete Saved Ship** starts over.
 
 ### Outside
 
@@ -126,9 +136,6 @@ Put a **Drone station** in a room (Engineering, or build a **Drone bay**). Stop 
 
 There is one refill for the suit near each generator. If the oxygen runs out, you wake up in your airlock,
 and what you found stays found. To leave, close the airlock and press **G** in the pilot's seat.
-
-Your progress and the rewards are saved by themselves, in `stations.json` in Unity's save folder.
-**Space Game > Delete Station Progress** starts over.
 
 ### Black hole
 

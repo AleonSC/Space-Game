@@ -54,6 +54,8 @@ namespace SpaceGame
         /// <summary>The ship is landing, landed or taking off, and flies by itself.</summary>
         public bool Active => state != State.Flying;
         public bool Landed => state == State.Landed;
+        /// <summary>Landed, or has only just begun to take off.</summary>
+        public bool OnGround => state == State.Landed || state == State.TakingOff;
         public bool Installed => legs.Length > 0;
         /// <summary>The planet the ship stands on.</summary>
         public Planet Planet => planet;
@@ -73,6 +75,26 @@ namespace SpaceGame
                 footprint.Add(new Rect(middle - rampSpace * 0.5f, rampSpace));
             }
             if (Landed) Settle();
+        }
+
+        /// <summary>Where the ship stands, from the centre of the planet.</summary>
+        public Vector3d Stand(out CelestialBody body)
+        {
+            body = planet.Body;
+            return spot;
+        }
+
+        /// <summary>Stands on the ground, as in an earlier session.</summary>
+        public void Restore(CelestialBody body, Vector3d place, Quaternion rotation)
+        {
+            planet = Array.Find(space.planets, other => other.Body == body);
+            if (planet == null || !Installed) return;
+            spot = place;
+            heading = rotation * Vector3.forward;
+            state = State.Landed;
+            extended = 1f;
+            ShowLamps(true);
+            Settle();
         }
 
         /// <summary>Lands, stops landing, or takes off.</summary>

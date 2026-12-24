@@ -30,6 +30,7 @@ namespace SpaceGame
 
         /// <summary>Universe space gets a new origin when the ship is this far from the old one (m).</summary>
         const float StaysWithin = 1000f;
+        const float SavesEvery = 30f; // seconds, in case the game does not get to end properly
 
         public Transform universe;
         public SolarSystem space;
@@ -101,11 +102,17 @@ namespace SpaceGame
         HullSpan[] spans;
         Vector3 flow;  // how fast space itself moves here
         Vector3 drift; // the same, but only inside the tesseract
+        float sinceSaved;
 
         void Awake()
         {
             ApplyPose();
         }
+
+        // Everything has woken up by now, and nothing has moved yet
+        void Start() => FlightSave.Restore(this);
+
+        void OnApplicationQuit() => FlightSave.Write(this);
 
         /// <summary>Called when the parts of the ship have changed, and before it starts.</summary>
         public void Fit(HullSpan[] spans, Rect outline, int engines, float power)
@@ -121,6 +128,10 @@ namespace SpaceGame
         {
             Step(Time.deltaTime);
             ApplyPose();
+            sinceSaved += Time.deltaTime;
+            if (sinceSaved < SavesEvery) return;
+            sinceSaved = 0f;
+            FlightSave.Write(this);
         }
 
         public void ChangeThrottle(float delta)

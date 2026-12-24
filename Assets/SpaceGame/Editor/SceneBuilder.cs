@@ -48,17 +48,26 @@ namespace SpaceGame.EditorTools
         static void Rebuild() => AskToRebuild("This replaces Main.unity and the generated meshes.");
 
         [MenuItem("Space Game/Delete Saved Ship")]
-        static void DeleteSavedShip()
-        {
-            if (EditorUtility.DisplayDialog("Delete saved ship?", "The game starts again with just a cockpit.", "Delete", "Cancel"))
-                FileUtil.DeleteFileOrDirectory(ShipStructure.SavePath);
-        }
+        static void DeleteSavedShip() =>
+            Delete(ShipStructure.SavePath, "Delete saved ship?", "The game starts again with just a cockpit.");
 
         [MenuItem("Space Game/Delete Station Progress")]
-        static void DeleteStationProgress()
+        static void DeleteStationProgress() =>
+            Delete(StationSave.SavePath, "Delete station progress?", "The derelict stations start as new, without what you found there.");
+
+        [MenuItem("Space Game/Delete Flight Progress")]
+        static void DeleteFlightProgress() =>
+            Delete(FlightSave.SavePath, "Delete flight progress?", "The ship starts again near home without damage, and all beacons are back.");
+
+        // While playing, the game would write the files again
+        [MenuItem("Space Game/Delete Saved Ship", true)]
+        [MenuItem("Space Game/Delete Station Progress", true)]
+        [MenuItem("Space Game/Delete Flight Progress", true)]
+        static bool CanDelete() => !Application.isPlaying;
+
+        static void Delete(string path, string title, string text)
         {
-            if (EditorUtility.DisplayDialog("Delete station progress?", "The derelict stations start as new, without what you found there.", "Delete", "Cancel"))
-                FileUtil.DeleteFileOrDirectory(StationSave.SavePath);
+            if (EditorUtility.DisplayDialog(title, text, "Delete", "Cancel")) FileUtil.DeleteFileOrDirectory(path);
         }
 
         static void AskToRebuild(string reason)

@@ -30,6 +30,13 @@ namespace SpaceGame
             servo.Play();
         }
 
+        /// <summary>It is out already.</summary>
+        public void Restore(float metres)
+        {
+            length = wanted = metres;
+            Show();
+        }
+
         public void Retract()
         {
             if (wanted > 0f) servo.Play();

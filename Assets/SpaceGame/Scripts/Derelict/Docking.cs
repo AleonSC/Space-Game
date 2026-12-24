@@ -38,6 +38,8 @@ namespace SpaceGame
         /// <summary>The ship flies by itself, or is held by the station.</summary>
         public bool Active => state != State.Free;
         public bool Docked => state == State.Docked;
+        /// <summary>Docked, or right in front of the port.</summary>
+        public bool OnRails => state == State.ComingIn || state == State.Docked || state == State.Leaving;
         /// <summary>The tube is out, so the player can go aboard.</summary>
         public bool Ready => Docked && tube.IsOut;
         /// <summary>The hatch to the station is open.</summary>
@@ -116,6 +118,24 @@ namespace SpaceGame
             Station = station;
             state = State.Approaching;
             hud.ShowMessage($"Docking at {station.label}...", 5f);
+        }
+
+        /// <summary>Is docked, as in an earlier session.</summary>
+        public void Restore(string label)
+        {
+            foreach (Derelict station in Derelict.All)
+                if (station.label == label) Station = station;
+            if (Station == null) return;
+            if (airlock.isActiveAndEnabled && TubeLength <= tube.Longest)
+            {
+                state = State.Docked;
+                away = 0f;
+                tube.Restore(TubeLength);
+                return;
+            }
+            // It is another ship by now, which does not fit
+            ship.Restart(Station.PortPosition - Inward * (GateDistance + ship.Reach), ship.Rotation, Vector3.zero);
+            Station = null;
         }
 
         void BackOff()
