@@ -6,6 +6,7 @@ namespace SpaceGame
     /// <summary>
     /// Zero-gravity movement in a suit. Takes over from <see cref="PlayerController"/> while the player is in vacuum.
     /// Oxygen limits the time outside, RCS fuel limits how much you can thrust, the tether limits how far you can go.
+    /// In a <see cref="Derelict"/> without power there is no tether.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class Spacewalk : MonoBehaviour
@@ -27,6 +28,10 @@ namespace SpaceGame
         public float rollRate = 70f;
         public float reelSpeed = 1.8f;
         public float bodyRadius = 0.35f;
+        [Tooltip("How much of the fuel is needed without a tether, where there are walls to push off from.")]
+        public float indoorFuel = 0.4f;
+        [Tooltip("How much brighter the lamp is where there is no other light.")]
+        public float indoorLamp = 8f;
 
         /// <summary>Raised when the screen is fully black: out of oxygen, or out of fuel and reeling in.</summary>
         public event Action NeedsRescue;
@@ -37,6 +42,7 @@ namespace SpaceGame
         /// <summary>0 to 1.</summary>
         public float Fuel { get; private set; }
         public Vector3 Velocity => velocity;
+        public bool Tethered => tether.Spot != null;
         /// <summary>0 is a clear view, 1 is a black screen.</summary>
         public float Blackout { get; private set; }
 
@@ -44,6 +50,7 @@ namespace SpaceGame
         Vector3 velocity;
         float walkHeight, walkRadius, walkStep, walkSlope;
         Vector3 walkCenter;
+        float lampIntensity;
 
         void Awake()
         {
@@ -53,9 +60,11 @@ namespace SpaceGame
             walkStep = body.stepOffset;
             walkSlope = body.slopeLimit;
             walkCenter = body.center;
+            lampIntensity = helmetLamp.intensity;
             helmetLamp.enabled = false;
         }
 
+        /// <param name="spot">Null to float around freely.</param>
         public void Begin(TetherSpot spot)
         {
             Vector3 eyes = player.head.position;
@@ -74,22 +83,31 @@ namespace SpaceGame
             player.head.localRotation = Quaternion.identity;
             body.enabled = true;
 
-            Oxygen = oxygenSeconds;
-            Fuel = 1f;
+            Refill();
             velocity = Vector3.zero;
             Active = true;
             helmetLamp.enabled = true;
+            helmetLamp.intensity = spot != null ? lampIntensity : lampIntensity * indoorLamp;
             thrusterSound.volume = 0f;
             thrusterSound.Play();
             breathingSound.Play();
-            ClipTo(spot);
+            if (spot != null) ClipTo(spot);
+        }
+
+        public void Refill()
+        {
+            Oxygen = oxygenSeconds;
+            Fuel = 1f;
         }
 
         /// <summary>Back to walking, standing at <paramref name="feet"/>.</summary>
-        public void End(Vector3 feet)
+        public void End(Vector3 feet) => End(feet, transform.eulerAngles.y);
+
+        public void End(Vector3 feet, float facing)
         {
             Active = false;
             helmetLamp.enabled = false;
+            helmetLamp.intensity = lampIntensity;
             thrusterSound.Stop();
             breathingSound.Stop();
             tether.Release();
@@ -100,7 +118,7 @@ namespace SpaceGame
             body.center = walkCenter;
             body.slopeLimit = walkSlope;
             body.stepOffset = walkStep;
-            player.TakeControl(feet, transform.eulerAngles.y);
+            player.TakeControl(feet, facing);
         }
 
         public void ClipTo(TetherSpot spot) => tether.ClipTo(spot, transform.position);
@@ -128,7 +146,7 @@ namespace SpaceGame
             }
             Drift(dt);
 
-            // With no fuel, reeling in ends with the ship taking you back, so you are never stuck.
+            // With no fuel, holding R ends with being back in the ship, so you are never stuck.
             bool stranded = Fuel <= 0f && GameInput.Reel && velocity.magnitude < 0.15f;
             Blackout = Mathf.MoveTowards(Blackout, !awake || stranded ? 1f : 0f, dt / 3f);
             if (Blackout >= 1f) NeedsRescue?.Invoke();
@@ -146,7 +164,7 @@ namespace SpaceGame
             if (GameInput.Reel)
             {
                 // The winch pulls along the line and needs no fuel.
-                Vector3 pull = tether.PaidOut > 0.8f ? (tether.LastCorner - transform.position).normalized * reelSpeed : Vector3.zero;
+                Vector3 pull = Tethered && tether.PaidOut > 0.8f ? (tether.LastCorner - transform.position).normalized * reelSpeed : Vector3.zero;
                 velocity = Vector3.MoveTowards(velocity, pull, acceleration * 2f * dt);
             }
 
@@ -161,7 +179,7 @@ namespace SpaceGame
             float used = (next - velocity).magnitude / step;
             velocity = next;
 
-            Fuel = Mathf.Max(0f, Fuel - used * dt / fuelSeconds);
+            Fuel = Mathf.Max(0f, Fuel - used * dt / fuelSeconds * (Tethered ? 1f : indoorFuel));
             thrusterSound.volume = Mathf.MoveTowards(thrusterSound.volume, used > 0.01f ? 0.35f : 0f, 4f * dt);
         }
 
@@ -174,6 +192,7 @@ namespace SpaceGame
                 velocity = Vector3.ClampMagnitude((transform.position - before) / dt, velocity.magnitude);
             }
             KeepOutOfAsteroids();
+            if (!Tethered) return;
 
             tether.Follow(transform.position);
             float excess = tether.PaidOut - tether.length;
@@ -190,6 +209,7 @@ namespace SpaceGame
             for (int i = 0; i < SpaceObstacle.All.Count; i++)
             {
                 SpaceObstacle obstacle = SpaceObstacle.All[i];
+                if (!obstacle.IsSolid) continue;
                 Vector3 away = transform.position - obstacle.transform.position;
                 float gap = away.magnitude - obstacle.radius - bodyRadius;
                 if (gap >= 0f) continue;

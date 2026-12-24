@@ -20,6 +20,8 @@ namespace SpaceGame.EditorTools
 
         static readonly Vector3 StationPosition = new Vector3(420f, 30f, 1100f);
         static readonly Vector3 FieldPosition = new Vector3(-700f, 60f, 2600f);
+        static readonly Vector3 RelayPosition = new Vector3(-520f, -50f, 1150f);
+        static readonly Quaternion RingTilt = Quaternion.Euler(17f, 0f, -21f);
 
         readonly AssetLibrary assets;
         readonly System.Random random = new System.Random(7);
@@ -35,6 +37,10 @@ namespace SpaceGame.EditorTools
         public BlackHole Hole { get; private set; }
         public Tesseract Tesseract { get; private set; }
         public Beacon[] Beacons => beacons.ToArray();
+        // For the abandoned stations
+        public (CelestialBody site, Vector3 position, Quaternion rotation) Relay { get; private set; }
+        public (CelestialBody site, Vector3 position, Quaternion rotation) Refinery { get; private set; }
+        public (CelestialBody site, Vector3 position, Quaternion rotation) Observatory { get; private set; }
 
         public SpaceBuilder(AssetLibrary assets)
         {
@@ -67,6 +73,7 @@ namespace SpaceGame.EditorTools
             BuildRings(goliath);
 
             CelestialBody site = BuildSite(thalassa);
+            PlaceDerelicts(site, sun, goliath, hole);
             BuildTesseract();
             BuildUfo();
 
@@ -157,7 +164,7 @@ namespace SpaceGame.EditorTools
         void BuildRings(Planet planet)
         {
             Transform rings = ShipBuilder.Child(planet.transform, "Rings");
-            rings.localRotation = Quaternion.Euler(17f, 0f, -21f);
+            rings.localRotation = RingTilt;
             rings.localScale = Vector3.one * (planet.Body.radius * 2.4f);
             Render(rings, assets.Store(SpaceMeshes.Ring("Rings", 0.55f, 256)), assets.rings).shadowCastingMode = ShadowCastingMode.Off;
         }
@@ -180,11 +187,38 @@ namespace SpaceGame.EditorTools
         /// <summary>The station and the asteroids, close to where the ship starts.</summary>
         CelestialBody BuildSite(Planet planet)
         {
-            CelestialBody site = Body("Halcyon", planet.Body, 0f, -ToThalassa, planet.Body.radius * 3.2f, 0f);
-            site.holdsFrom = 150000f;
-            site.holdsUntil = 300000f;
+            CelestialBody site = Site("Halcyon", planet.Body, -ToThalassa, planet.Body.radius * 3.2f, 0f);
             site.detailDistance = 80000f;
             site.details = new[] { BuildStation(site.transform), BuildAsteroids(site.transform) };
+            return site;
+        }
+
+        /// <summary>Their windows are on the far side from the docking port, or on the right.</summary>
+        void PlaceDerelicts(CelestialBody start, CelestialBody sun, Planet goliath, CelestialBody hole)
+        {
+            // The first can be seen from the start and looks at Thalassa.
+            Relay = (start, RelayPosition, Quaternion.LookRotation(ToThalassa) * Quaternion.Euler(0f, 0f, -7f));
+
+            // Just above the rings of Goliath, and in the sun for as long as possible. The planet is on its right.
+            Vector3 above = RingTilt * Vector3.up, toSun = -goliath.Body.direction;
+            if (Vector3.Dot(above, toSun) < 0f) above = -above;
+            Vector3 outward = Quaternion.AngleAxis(50f, RingTilt * Vector3.up) * Vector3.ProjectOnPlane(toSun, above).normalized;
+            Vector3 place = outward * (goliath.Body.radius * 1.75f) + above * 5000f;
+            Refinery = (Site("Kessler", goliath.Body, place, place.magnitude, 0f), Vector3.zero, Quaternion.LookRotation(Vector3.Cross(-outward, above), above));
+
+            // As close to the black hole as a ship can stay, a little above its disc. It keeps its distance from the sun.
+            Vector3 axis = hole.transform.localRotation * Vector3.up;
+            Vector3 ahead = Quaternion.AngleAxis(75f, axis) * Vector3.ProjectOnPlane(sun.direction, axis).normalized;
+            Vector3 direction = (ahead + axis * 0.32f).normalized;
+            Observatory = (Site("Vesper", hole, direction, Hole.reach * 1.15f, sun.orbitMinutes), Vector3.zero, Quaternion.LookRotation(-direction, axis));
+        }
+
+        /// <summary>A place in space of its own, so that everything there has small and exact coordinates.</summary>
+        CelestialBody Site(string name, CelestialBody parent, Vector3 direction, float distance, float minutes)
+        {
+            CelestialBody site = Body(name, parent, 0f, direction, distance, minutes);
+            site.holdsFrom = 150000f;
+            site.holdsUntil = 300000f;
             return site;
         }
 

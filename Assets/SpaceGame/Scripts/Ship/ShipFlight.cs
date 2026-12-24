@@ -36,6 +36,7 @@ namespace SpaceGame
         public ShipHull hull;
         public WarpDrive warp;
         public LandingGear gear;
+        public Docking docking;
         public BlackHole blackHole;
         public Tesseract tesseract;
 
@@ -77,7 +78,9 @@ namespace SpaceGame
 
         public float Speed => Velocity.magnitude;
         /// <summary>Not moving, or just drifting along inside the tesseract.</summary>
-        public bool AtRest => gear.Landed || !gear.Active && (Velocity - drift).magnitude < 0.5f && Mathf.Abs(Throttle) < 0.01f;
+        public bool AtRest => gear.Landed || docking.Docked || !OnAutopilot && (Velocity - drift).magnitude < 0.5f && Mathf.Abs(Throttle) < 0.01f;
+        /// <summary>Landing, docking, or held by the ground or a station.</summary>
+        public bool OnAutopilot => gear.Active || docking.Active;
         /// <summary>How fast the black hole draws the ship in, in m/s.</summary>
         public float Pull { get; private set; }
         /// <summary>In orbit around the black hole, for good.</summary>
@@ -122,7 +125,7 @@ namespace SpaceGame
 
         public void ChangeThrottle(float delta)
         {
-            if (EnginesOnline && !gear.Active) Throttle = Mathf.Clamp(Throttle + delta, -0.25f, 1f);
+            if (EnginesOnline && !OnAutopilot) Throttle = Mathf.Clamp(Throttle + delta, -0.25f, 1f);
         }
 
         public void AllStop() => Throttle = 0f;
@@ -153,10 +156,10 @@ namespace SpaceGame
                 Throttle = 0f;
             }
 
-            Boosting = controls.boost && EnginesOnline && !gear.Active;
-            if (gear.Active)
+            Boosting = controls.boost && EnginesOnline && !OnAutopilot;
+            if (OnAutopilot)
             {
-                Land(dt);
+                FlyByItself(dt);
             }
             else
             {
@@ -176,11 +179,12 @@ namespace SpaceGame
             space.Place(Position);
         }
 
-        void Land(float dt)
+        void FlyByItself(float dt)
         {
             Vector3 position = Position, velocity = Velocity;
             Quaternion rotation = Rotation;
-            gear.Fly(ref position, ref velocity, ref rotation, dt);
+            if (docking.Active) docking.Fly(ref position, ref velocity, ref rotation, dt);
+            else gear.Fly(ref position, ref velocity, ref rotation, dt);
             Position = position;
             Velocity = velocity;
             Rotation = rotation;

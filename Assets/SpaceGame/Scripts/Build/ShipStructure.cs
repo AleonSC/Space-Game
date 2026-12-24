@@ -168,6 +168,7 @@ namespace SpaceGame
         /// </summary>
         string WithPlayer(Action change)
         {
+            if (flight.docking.Active) return "The ship is docked. Leave the station to change it.";
             Vector3 place = transform.InverseTransformPoint(player.transform.position);
             RoomData room = PlayerRoom;
             if (room != null) place -= plan.Origin(room);

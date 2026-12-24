@@ -57,6 +57,10 @@ namespace SpaceGame
         public GameObject buildPanel;
         public Text catalogue;
 
+        [Header("In a derelict station")]
+        public GameObject logPanel;
+        public Text logTitle, logText;
+
         [Header("General")]
         public HudMarker marker;
         [Tooltip("Where the ship is, while flying the drone.")]
@@ -72,7 +76,7 @@ namespace SpaceGame
         const string FootHelp =
             "WASD  walk\nShift  sprint\nSpace  jump\nF  use\nB  build the ship\nH  hide help";
         const string FlightHelp =
-            "Mouse  steer\nW / S  throttle\nA / D  strafe\nSpace / Ctrl  up, down\nQ / E  roll\nShift  boost\nR  warp drive\nG  land, take off\nX  all stop\n" +
+            "Mouse  steer\nW / S  throttle\nA / D  strafe\nSpace / Ctrl  up, down\nQ / E  roll\nShift  boost\nR  warp drive\nG  dock, land, take off\nX  all stop\n" +
             "Right mouse  look around\nV  outside view\nT  next target\nF  leave seat\nH  hide help";
 
         const string GroundHelp =
@@ -87,12 +91,16 @@ namespace SpaceGame
         const string SuitHelp =
             "WASD  thrust\nSpace / Ctrl  up, down\nMouse  look\nQ / E  roll\nX  brake\nR  reel in, no fuel\nF  clip on, use\nH  hide help";
 
+        const string StationHelp =
+            "WASD  float\nSpace / Ctrl  up, down\nMouse  look\nQ / E  roll\nX  stop\nF  use\nH  hide help";
+
         const string DroneHelp =
             "WASD  fly\nSpace / Ctrl  up, down\nMouse  look\nShift  faster\nV  outside view\nF  send it back\nH  hide help";
 
         const float ShowAltitude = 60000f; // metres
         const float DroneAltitude = 3000f, FindsBeacons = 5000f;
         const float VeryFar = 100000f;
+        const float ReadingDistance = 3.5f;
 
         float messageTime;
         float oxygenBefore, fuelBefore;
@@ -100,6 +108,8 @@ namespace SpaceGame
         bool explainedWarp, atLimit;
 
         public bool ShowingMessage => messageTime > 0f;
+        /// <summary>What the player is reading, or null.</summary>
+        public DataLog OpenLog { get; private set; }
 
         public void ShowMessage(string text, float seconds)
         {
@@ -107,8 +117,18 @@ namespace SpaceGame
             messageTime = seconds;
         }
 
+        public void ShowLog(DataLog log)
+        {
+            OpenLog = log;
+            logPanel.SetActive(log != null);
+            if (log == null) return;
+            logTitle.text = log.title;
+            logText.text = log.text;
+        }
+
         void LateUpdate()
         {
+            if (OpenLog != null && (OpenLog.transform.position - view.transform.position).magnitude > ReadingDistance) ShowLog(null);
             bool flying = seat.Occupied;
             bool outside = spacewalk.Active;
             bool planning = building.deckPlan.IsOpen, decorating = building.Active && !planning;
@@ -125,11 +145,12 @@ namespace SpaceGame
                 : new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, spacewalk.Blackout));
 
             if (GameInput.HelpPressed) showHelp = !showHelp;
-            help.text = !showHelp || drone.InUse && !drone.Controlled ? "" : drone.Controlled ? DroneHelp : flying ? FlightHelp : outside ? SuitHelp : planning ? PlanHelp : decorating ? BuildHelp : player.Outside ? GroundHelp : FootHelp;
+            help.text = !showHelp || drone.InUse && !drone.Controlled ? "" : drone.Controlled ? DroneHelp : flying ? FlightHelp : outside ? spacewalk.Tethered ? SuitHelp : StationHelp : planning ? PlanHelp : decorating ? BuildHelp : player.Outside || ship.docking.Aboard ? GroundHelp : FootHelp;
 
             Interactable usable = interactor.Current;
             prompt.text = decorating ? building.Prompt : usable != null ? $"[F]  {usable.Prompt}" : flying ? FlightPrompt() : "";
-            beaconCount.text = planning ? "" : $"BEACONS  {mission.Recovered}/{mission.Total}";
+            beaconCount.text = planning ? "" : ship.docking.Open ? $"{ship.docking.Station.label.ToUpper()}\n{ship.docking.Station.Goal}" :
+                $"BEACONS  {mission.Recovered}/{mission.Total}\nDERELICTS  {Derelict.CountSalvaged()}/{Derelict.All.Count}";
 
             messageTime -= Time.deltaTime;
             message.canvasRenderer.SetAlpha(Mathf.Clamp01(messageTime));
@@ -149,7 +170,7 @@ namespace SpaceGame
                 marker.Show(view, beacon.transform.position, $"{beacon.Label}\n{FormatDistance((beacon.transform.position - eye).magnitude)}");
             else if (outside && !airlock.PlayerInChamber)
                 marker.Show(view, hatch, "Airlock");
-            else if (player.Outside && !airlock.PlayerInChamber)
+            else if ((player.Outside || ship.docking.Open) && !airlock.PlayerInChamber)
                 marker.Show(view, hatch, $"Ship\n{FormatDistance((hatch - eye).magnitude)}");
             else
                 marker.Hide();
@@ -192,12 +213,12 @@ namespace SpaceGame
             fuelLabel.text = $"RCS FUEL  {fuel * 100f:0}%";
 
             Tether tether = spacewalk.tether;
-            tetherLabel.text = $"TETHER  {tether.Spot.label}  {Mathf.Min(tether.PaidOut, tether.length):0.0} / {tether.length:0} m";
+            tetherLabel.text = spacewalk.Tethered ? $"TETHER  {tether.Spot.label}  {Mathf.Min(tether.PaidOut, tether.length):0.0} / {tether.length:0} m" : "";
             tetherLabel.color = tether.PaidOut < tether.length - 0.5f ? Normal : Danger;
 
             if (oxygenBefore > 60f && oxygen <= 60f) ShowMessage("One minute of oxygen left. Head back to the airlock.", 5f);
             else if (oxygenBefore > 20f && oxygen <= 20f) ShowMessage("Oxygen critical. Get inside now.", 5f);
-            else if (fuelBefore > 0f && fuel <= 0f) ShowMessage("RCS fuel empty. Hold R and the ship will reel you in.", 5f);
+            else if (fuelBefore > 0f && fuel <= 0f) ShowMessage(spacewalk.Tethered ? "RCS fuel empty. Hold R and the ship will reel you in." : "RCS fuel empty. Hold R to get back to the ship.", 5f);
             oxygenBefore = oxygen;
             fuelBefore = fuel;
         }
@@ -207,7 +228,9 @@ namespace SpaceGame
         {
             if (tesseract.Inside || ship.Caught || !ship.EnginesOnline) return "";
             if (ship.gear.Landed) return "[G]  Take off";
-            if (ship.gear.Active) return "";
+            if (ship.docking.Docked) return "[G]  Undock";
+            if (ship.OnAutopilot) return "";
+            if (ship.docking.Possible) return $"[G]  Dock at {ship.docking.InReach.label}";
             if (ship.gear.Installed && !ship.warp.Fast && space.Altitude(ship.Position) < ship.gear.highest) return "[G]  Land";
             if (ship.warp.Engaged) explainedWarp = true;
             bool far = mission.Target != null && mission.Target.Distance > VeryFar;
@@ -219,6 +242,7 @@ namespace SpaceGame
         {
             if (tesseract.Inside) return "";
             if (ship.gear.Landed) return $"\nlanded on {ship.gear.Planet.Label}";
+            if (ship.docking.Docked) return $"\ndocked at {ship.docking.Station.label}";
             float altitude = space.Altitude(ship.Position);
             return ship.warp.Engaged && altitude > ShowAltitude ? "\nwarp" : altitude < ShowAltitude ? $"\n{FormatDistance(altitude)} above {space.Nearest.Label}" : "";
         }

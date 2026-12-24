@@ -5,7 +5,7 @@ namespace SpaceGame
 {
     /// <summary>
     /// The control panel in the airlock. Seals one door, changes the pressure, then opens the other.
-    /// In space a spacewalk begins. On a planet a ramp leads down to the ground.
+    /// In space a spacewalk begins. On a planet a ramp leads down to the ground. Docked, a tube leads to the station.
     /// </summary>
     public class Airlock : Interactable
     {
@@ -59,15 +59,17 @@ namespace SpaceGame
 
         public override string Prompt =>
             state == State.Vacuum ? "Close the hatch" :
-            CanOpen ? "Go outside" :
-            ship.gear.Active ? "Wait until the ship has stopped" :
+            CanOpen ? ship.docking.Docked ? $"Board {ship.docking.Station.label}" : "Go outside" :
+            ship.OnAutopilot ? "Wait until the ship has stopped" :
             OverPlanet ? "Land the ship to go outside" :
             ship.Pull > 0f ? "Get away from the black hole to use the airlock" : "Stop the ship to use the airlock";
 
         public override bool Available => PlayerInChamber && (state == State.Pressurised || state == State.Vacuum);
 
-        bool OverPlanet => !ship.tesseract.Inside && !ship.gear.Landed && ship.space.Altitude(ship.Position) < NeedsLanding;
-        bool CanOpen => ship.AtRest && !OverPlanet;
+        bool OverPlanet => !ship.tesseract.Inside && !ship.gear.Landed && !ship.docking.Docked && ship.space.Altitude(ship.Position) < NeedsLanding;
+        bool CanOpen => ship.docking.Active ? ship.docking.Ready : ship.AtRest && !OverPlanet;
+        /// <summary>There is air on both sides of the hatch.</summary>
+        bool AirOutside => ship.docking.Docked && ship.docking.Station.Powered;
         PlayerController Player => spacewalk.player;
 
         void OnEnable() => spacewalk.NeedsRescue += Rescue;
@@ -77,7 +79,7 @@ namespace SpaceGame
         {
             if (state == State.Vacuum)
             {
-                if (spacewalk.Active) spacewalk.ClipTo(tetherSpot); // so the line does not run through the closing hatch
+                if (spacewalk.Tethered) spacewalk.ClipTo(tetherSpot); // so the line does not run through the closing hatch
                 ramp.Retract();
                 outerDoor.mode = DoorMode.Closed;
                 StartCycle(State.Filling);
@@ -117,11 +119,17 @@ namespace SpaceGame
 
             if (cycleTime <= 0f) hiss.Play();
             cycleTime += Time.deltaTime;
-            if (cycleTime < cycleSeconds) return;
+            if (cycleTime < (AirOutside ? 1f : cycleSeconds)) return;
 
             if (leaving)
             {
                 SetState(State.Vacuum);
+                if (ship.docking.Docked)
+                {
+                    if (!AirOutside) spacewalk.Begin(null);
+                    ship.docking.Station.Board(hud);
+                    return;
+                }
                 if (ship.gear.Landed)
                 {
                     ramp.Extend();
@@ -141,7 +149,7 @@ namespace SpaceGame
         {
             string cause = spacewalk.Oxygen > 0f ? "" : "You ran out of oxygen. ";
             StepInside(chamberCenter);
-            hud.ShowMessage(cause + "The ship reeled you back in.", 7f);
+            hud.ShowMessage(cause + (ship.docking.Docked ? "You only just made it back." : "The ship reeled you back in."), 7f);
         }
 
         /// <param name="feet">Relative to the module.</param>
@@ -193,11 +201,11 @@ namespace SpaceGame
                     lamp.color = Working;
                     break;
                 case State.Vacuum:
-                    text = Player.Outside ? "HATCH OPEN" : "VACUUM";
-                    lamp.color = Danger;
+                    text = Player.Outside || AirOutside ? "HATCH OPEN" : "VACUUM";
+                    lamp.color = AirOutside ? Safe : Danger;
                     break;
                 default:
-                    text = CanOpen ? "READY" : OverPlanet && ship.AtRest ? "NOT LANDED" : "SHIP MOVING";
+                    text = CanOpen ? ship.docking.Docked ? "DOCKED" : "READY" : OverPlanet && ship.AtRest ? "NOT LANDED" : "SHIP MOVING";
                     lamp.color = Safe;
                     break;
             }

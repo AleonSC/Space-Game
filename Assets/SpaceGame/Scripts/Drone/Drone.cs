@@ -91,7 +91,7 @@ namespace SpaceGame
         public string Problem =>
             ship.tesseract.Inside ? "No signal in here" :
             ship.Pull > 0f ? "Get away from the black hole to launch the drone" :
-            ship.gear.Active && !ship.gear.Landed ? "Wait until the ship has stopped" :
+            ship.OnAutopilot && !ship.AtRest ? "Wait until the ship has stopped" :
             !ship.AtRest ? "Stop the ship to launch the drone" :
             Battery < EnoughToLaunch ? $"Drone charging, {Battery * 100f:0}%" : null;
 
@@ -302,12 +302,13 @@ namespace SpaceGame
 
         // ---------------------------------------------------------------- Obstacles
 
-        /// <summary>Out of asteroids, the station and the ground. Only the ship has colliders.</summary>
+        /// <summary>Out of asteroids, stations and the ground. Only the ship has colliders, and a derelict close to it.</summary>
         void StayClear(float room)
         {
             for (int i = 0; i < SpaceObstacle.All.Count; i++)
             {
                 SpaceObstacle obstacle = SpaceObstacle.All[i];
+                if (!obstacle.IsSolid) continue;
                 Vector3 away = transform.position - obstacle.transform.position;
                 float gap = away.magnitude - obstacle.radius - room;
                 if (gap < 0f) Push(away.normalized, -gap, away.normalized);

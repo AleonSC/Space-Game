@@ -25,13 +25,13 @@ namespace SpaceGame.EditorTools
 
             hud.crosshair = Picture(canvas, "Crosshair", "dot", Center, Vector2.zero, new Vector2(8f, 8f), Line).gameObject;
             hud.prompt = OverlayLabel(canvas, "Prompt", 28, TextAnchor.MiddleCenter);
-            Place(hud.prompt.rectTransform, Center, new Vector2(0f, -70f), new Vector2(800f, 50f));
+            Place(hud.prompt.rectTransform, Center, new Vector2(0f, -115f), new Vector2(800f, 50f));
 
             hud.message = OverlayLabel(canvas, "Message", 32, TextAnchor.MiddleCenter);
             Place(hud.message.rectTransform, Top, new Vector2(0f, -130f), new Vector2(1200f, 60f));
 
             hud.beaconCount = OverlayLabel(canvas, "Beacon Count", 24, TextAnchor.UpperRight);
-            Place(hud.beaconCount.rectTransform, Vector2.one, new Vector2(-40f, -36f), new Vector2(400f, 40f));
+            Place(hud.beaconCount.rectTransform, Vector2.one, new Vector2(-40f, -36f), new Vector2(700f, 70f));
 
             hud.help = OverlayLabel(canvas, "Help", 20, TextAnchor.LowerLeft);
             hud.help.color = new Color(0.8f, 0.9f, 1f, 0.75f);
@@ -42,6 +42,7 @@ namespace SpaceGame.EditorTools
             hud.marker = BuildMarker(canvas, "Target Marker", new Color(1f, 0.65f, 0.25f));
             hud.homeMarker = BuildMarker(canvas, "Home Marker", Line);
             BuildCatalogue(canvas, hud);
+            BuildLogPanel(canvas, hud);
             hud.interference = Picture(canvas, "Interference", "static", Center, Vector2.zero, new Vector2(5000f, 2400f), Color.white);
             hud.interference.gameObject.SetActive(false);
             hud.blackout = Picture(canvas, "Blackout", null, Center, Vector2.zero, Vector2.zero, Color.clear);
@@ -117,6 +118,22 @@ namespace SpaceGame.EditorTools
             hud.catalogue = OverlayLabel(shade.transform, "Catalogue", 24, TextAnchor.MiddleCenter);
             hud.catalogue.lineSpacing = 1.25f;
             Stretch(hud.catalogue.rectTransform);
+        }
+
+        /// <summary>For the notes the crew of a station left behind.</summary>
+        static void BuildLogPanel(Transform canvas, Hud hud)
+        {
+            Image shade = Picture(canvas, "Log Panel", null, Center, new Vector2(0f, -290f), new Vector2(760f, 250f), new Color(0f, 0.03f, 0.05f, 0.86f));
+            hud.logPanel = shade.gameObject;
+            Picture(shade.transform, "Edge", null, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(4f, 250f), Line);
+            hud.logTitle = OverlayLabel(shade.transform, "Title", 22, TextAnchor.UpperLeft);
+            Place(hud.logTitle.rectTransform, new Vector2(0f, 1f), new Vector2(30f, -20f), new Vector2(700f, 30f));
+            hud.logText = OverlayLabel(shade.transform, "Text", 24, TextAnchor.UpperLeft);
+            hud.logText.color = new Color(0.9f, 0.96f, 1f);
+            hud.logText.lineSpacing = 1.15f;
+            hud.logText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Place(hud.logText.rectTransform, new Vector2(0f, 1f), new Vector2(30f, -60f), new Vector2(700f, 180f));
+            shade.gameObject.SetActive(false);
         }
 
         /// <summary>The map of the ship for adding rooms.</summary>

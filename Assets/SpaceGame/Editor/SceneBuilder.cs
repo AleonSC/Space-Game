@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "10";
+        const string Version = "11";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -130,6 +130,11 @@ namespace SpaceGame.EditorTools
             ship.Gear.mission = mission;
             ship.Gear.hud = hud;
             ship.Airlock.ramp.space = space.Space;
+            ship.Docking.hud = hud;
+            var derelicts = new DerelictBuilder(assets, ship, player, rig, hud);
+            derelicts.BuildRelay(space.Relay.site, space.Relay.position, space.Relay.rotation);
+            derelicts.BuildRefinery(space.Refinery.site, space.Refinery.position, space.Refinery.rotation);
+            derelicts.BuildObservatory(space.Observatory.site, space.Observatory.position, space.Observatory.rotation);
 
             hud.ship = ship.Flight;
             hud.hull = ship.Hull;

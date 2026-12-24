@@ -46,6 +46,7 @@ namespace SpaceGame.EditorTools
         public ShipyardView Yard { get; private set; }
         public WarpDrive Warp { get; }
         public LandingGear Gear { get; }
+        public Docking Docking { get; }
 
         public ShipBuilder(AssetLibrary assets, Transform player, CameraRig cameraRig)
         {
@@ -62,6 +63,10 @@ namespace SpaceGame.EditorTools
             Gear = Flight.gear = ship.gameObject.AddComponent<LandingGear>();
             Gear.ship = Flight;
             Gear.cameraRig = cameraRig;
+            Docking = Flight.docking = ship.gameObject.AddComponent<Docking>();
+            Docking.ship = Flight;
+            Docking.player = player;
+            Docking.cameraRig = cameraRig;
             Structure = ship.gameObject.AddComponent<ShipStructure>();
         }
 
@@ -134,7 +139,7 @@ namespace SpaceGame.EditorTools
             return walls;
         }
 
-        Renderer Pane(Transform parent, MeshBuilder glass)
+        public Renderer Pane(Transform parent, MeshBuilder glass)
         {
             Renderer pane = MeshObject(parent, "Windows", glass);
             pane.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -246,7 +251,7 @@ namespace SpaceGame.EditorTools
             strips.Box(assets.lightStrip, new Vector3(side * 1.68f, 2.1f, (from + to) * 0.5f), new Vector3(0.09f, 0.03f, to - from),
                 Quaternion.Euler(0f, 0f, side * 42f), 0.01f);
 
-        static Light PointLight(Transform parent, string name, Vector3 position, Color color, float intensity, float range)
+        public static Light PointLight(Transform parent, string name, Vector3 position, Color color, float intensity, float range)
         {
             Transform holder = Child(parent, name);
             holder.localPosition = position;
@@ -393,7 +398,7 @@ namespace SpaceGame.EditorTools
 
         // ---------------------------------------------------------------- Helpers
 
-        SlidingDoor Door(Transform parent, string name, Vector3 position, Quaternion rotation)
+        public SlidingDoor Door(Transform parent, string name, Vector3 position, Quaternion rotation)
         {
             Transform frame = Child(parent, name);
             frame.localPosition = position;
@@ -425,9 +430,9 @@ namespace SpaceGame.EditorTools
             return leaf;
         }
 
-        static void Solid(Transform parent, string name, Vector3 center, Vector3 size) => Solid(parent, name, center, size, Quaternion.identity);
+        public static void Solid(Transform parent, string name, Vector3 center, Vector3 size) => Solid(parent, name, center, size, Quaternion.identity);
 
-        static void Solid(Transform parent, string name, Vector3 center, Vector3 size, Quaternion rotation)
+        public static void Solid(Transform parent, string name, Vector3 center, Vector3 size, Quaternion rotation)
         {
             Transform holder = Child(parent, name);
             holder.localPosition = center;
@@ -436,7 +441,7 @@ namespace SpaceGame.EditorTools
         }
 
         /// <summary>Adds a mesh as a child, or on the parent itself when <paramref name="name"/> is null.</summary>
-        Renderer MeshObject(Transform parent, string name, MeshBuilder builder)
+        public Renderer MeshObject(Transform parent, string name, MeshBuilder builder)
         {
             GameObject target = name == null ? parent.gameObject : Child(parent, name).gameObject;
             target.AddComponent<MeshFilter>().sharedMesh = assets.Store(builder.ToMesh(name ?? parent.name));
@@ -446,7 +451,7 @@ namespace SpaceGame.EditorTools
         }
 
         /// <summary>Text on a surface in the ship. The size is in metres.</summary>
-        static Text ScreenText(Transform parent, string name, Vector3 position, Quaternion rotation, Vector2 size)
+        public static Text ScreenText(Transform parent, string name, Vector3 position, Quaternion rotation, Vector2 size)
         {
             const float pixelsPerMetre = 1000f;
             var holder = new GameObject(name, typeof(RectTransform), typeof(Canvas));
@@ -464,7 +469,7 @@ namespace SpaceGame.EditorTools
             return text;
         }
 
-        static AudioSource Sound(Transform parent, string clip, float volume, float spatialBlend)
+        public static AudioSource Sound(Transform parent, string clip, float volume, float spatialBlend)
         {
             Transform holder = Child(parent, System.IO.Path.GetFileNameWithoutExtension(clip) + " sound");
             var source = holder.gameObject.AddComponent<AudioSource>();

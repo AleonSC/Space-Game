@@ -51,7 +51,7 @@ namespace SpaceGame
         void Update()
         {
             Warp();
-            bool hovering = ship.gear.Active && !ship.gear.Landed;
+            bool hovering = ship.OnAutopilot && !ship.AtRest;
             float wanted = ship.warp.Engaged ? 1.7f + warp * 0.8f : ship.Boosting ? 1.6f : hovering ? 0.25f : Mathf.Abs(ship.Throttle);
             power = Mathf.Lerp(power, wanted, 1f - Mathf.Exp(-3f * Time.deltaTime));
 
@@ -65,7 +65,7 @@ namespace SpaceGame
                 engine.exhaust.transform.localScale = new Vector3(1f, 1f, Mathf.Max(0.05f, power * flicker));
             }
 
-            bool silent = engines.Length == 0 || spacewalk.Active || player.Outside || drone.Controlled; // no sound in vacuum
+            bool silent = engines.Length == 0 || spacewalk.Active || player.Outside || drone.Controlled || ship.docking.Open; // no sound in vacuum
             engineLoop.volume = silent ? 0f : 0.08f + 0.3f * power;
             engineLoop.pitch = 0.75f + 0.45f * power;
             if (ship.Boosting) cameraRig.Tremble(0.4f);

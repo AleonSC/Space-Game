@@ -6,6 +6,7 @@ Recover the five survey beacons; if the hull gets damaged, repair it at the repa
 Three planets orbit a sun, and the sun orbits a huge black hole. The warp drive (**R**) takes you there; press **G** to land.
 Stop the ship and use the airlock to go outside: floating in space, or down the ramp after a landing.
 Or stay inside and send a drone out from a drone station.
+Three abandoned space stations are out there. Dock with **G**, float in, and find out what happened.
 Now and then a UFO flies by and watches you from a distance.
 Get too close to the black hole and you fall in, to whatever is inside.
 
@@ -29,7 +30,7 @@ Commit the files Unity adds after the first open (`Scenes`, `Generated`, `Settin
 | F | Use | Q / E | Roll |
 | | | Shift | Boost |
 | **Any time** | | R | Warp drive on / off |
-| B | Build | G | Land, take off |
+| B | Build | G | Dock, land, take off |
 | H | Help | X | All stop |
 | Esc | Pause | Right mouse | Look around |
 | | | V / T | Outside view / next target |
@@ -110,6 +111,22 @@ Put a **Drone station** in a room (Engineering, or build a **Drone bay**). Stop 
 - It gets 3 km away from the ship and flies for 5 minutes. After that it comes back by itself. The station charges it.
 - Beacons can be recovered with it: fly close to one.
 
+### Derelict stations
+
+| | Where | Power cells to find | To take home |
+|---|---|---|---|
+| Meridian | 1 km from the start | 1 | Oxygen for 6 minutes instead of 3 |
+| Kessler Refinery | Above the rings of Goliath | 2 | Drone battery: 10 minutes and 6 km |
+| Vesper Observatory | In front of the black hole | 3 | Tether of 14 m instead of 7 |
+
+1. Press **T** until the marker is on the station, and **R** if it is far away. Closer than 1 km, press **G** to dock.
+2. Go to the airlock (the ship needs one) and board. There is no power, air or gravity, so you float, without a tether.
+3. Find the yellow power cells and take them to the generator. It brings back light, air and gravity.
+4. That also opens the sealed room, with something worth taking. The tablets on the walls tell the story.
+
+There is one refill for the suit near each generator. If the oxygen runs out, you wake up in your airlock,
+and what you found stays found. To leave, close the airlock and press **G** in the pilot's seat.
+
 ### Black hole
 
 | Distance to the centre | |
@@ -134,6 +151,7 @@ Beacons, hull and rooms stay as they were.
 - Planets: orbits and sizes on the objects under **Universe** (`CelestialBody`), warp speed on **Ship** (`WarpDrive`),
   landing on **Ship** (`LandingGear`). Mountains, seas and colours are in `Scripts/Planets/PlanetShape.cs`;
   run **Space Game > Redraw Planet Maps** after changing them.
+- Derelict stations: rooms, contents and logs are in `Editor/DerelictBuilder.Stations.cs`. Docking is on **Ship** (`Docking`).
 - Drone: speed, range and battery on the **Drone** object (`Drone`).
 - Black hole: size, pull and orbit time on **Universe > Black Hole** (`BlackHole`),
   the look on the **Black Hole** material. **Disc Thickness** there also sets how high the ship skims.

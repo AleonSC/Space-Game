@@ -26,6 +26,9 @@ namespace SpaceGame.EditorTools
         public readonly FloorStyle[] floorStyles;
         public readonly LightStyle[] lightStyles;
         public readonly ItemColor[] itemColors;
+        // Abandoned stations
+        public readonly Material deadScreen, deadLeaf, stationLight, cellGlow, emergencyGlow, logGlow, solarPanel;
+        public readonly WornStyle relayStyle, refineryStyle, observatoryStyle;
 
         Object meshContainer;
 
@@ -127,7 +130,29 @@ namespace SpaceGame.EditorTools
                 Colors("plum", new Color(0.30f, 0.15f, 0.34f), new Color(0.35f, 0.72f, 0.70f)),
                 Colors("black", new Color(0.05f, 0.05f, 0.06f), new Color(0.62f, 0.64f, 0.67f))
             };
+
+            deadScreen = Lit("Dead Screen", new Color(0.015f, 0.018f, 0.02f), 0f, 0.8f);
+            deadLeaf = Lit("Dead Leaf", new Color(0.30f, 0.21f, 0.09f), 0f, 0.15f);
+            stationLight = Glow("Station Light", Color.white, 1f);
+            cellGlow = Glow("Power Cell Glow", new Color(1f, 0.60f, 0.08f), 1.15f);
+            emergencyGlow = Glow("Emergency Glow", new Color(1f, 0.10f, 0.06f), 3f);
+            logGlow = Glow("Log Glow", new Color(0.25f, 0.85f, 1f), 1.1f);
+            solarPanel = Lit("Solar Panel", new Color(0.03f, 0.05f, 0.16f), 0.35f, 0.85f);
+            relayStyle = Worn("Relay", new Color(0.62f, 0.65f, 0.64f), new Color(0.19f, 0.22f, 0.23f), new Color(0.08f, 0.40f, 0.44f), new Color(0.74f, 0.75f, 0.74f));
+            refineryStyle = Worn("Refinery", new Color(0.62f, 0.47f, 0.33f), new Color(0.23f, 0.17f, 0.13f), new Color(0.85f, 0.56f, 0.07f), new Color(0.72f, 0.50f, 0.32f));
+            observatoryStyle = Worn("Observatory", new Color(0.42f, 0.48f, 0.62f), new Color(0.13f, 0.15f, 0.23f), new Color(0.66f, 0.46f, 0.20f), new Color(0.46f, 0.50f, 0.60f));
         }
+
+        static WornStyle Worn(string name, Color wall, Color dark, Color accent, Color hull) => new WornStyle
+        {
+            wall = Lit($"{name} Wall", wall, 0.1f, 0.35f, "PanelWorn", 2f, "Panel"),
+            dark = Lit($"{name} Dark", dark, 0.3f, 0.4f, "PanelWorn", 2f, "Panel"),
+            floor = Lit($"{name} Floor", dark * 2f, 0.4f, 0.35f, "Floor", 1f),
+            accent = Lit($"{name} Accent", accent, 0.1f, 0.35f, "PanelWorn", 1f, "Panel"),
+            fabric = Lit($"{name} Fabric", Color.Lerp(accent, dark, 0.6f), 0f, 0.1f),
+            hull = Lit($"{name} Hull", hull, 0.25f, 0.4f, "HullWorn", 4f, "Hull"),
+            hullDark = Lit($"{name} Hull Dark", dark, 0.4f, 0.4f, "HullWorn", 4f, "Hull")
+        };
 
         static WallStyle Walls(string name, Color wall, Color dark, Color accent) => new WallStyle
         {
@@ -179,7 +204,8 @@ namespace SpaceGame.EditorTools
             return asset;
         }
 
-        static Material Lit(string name, Color color, float metallic, float smoothness, string texture = null, float tileMetres = 1f)
+        /// <param name="bumps">The texture with the bumps, if they are not the ones that belong to <paramref name="texture"/>.</param>
+        static Material Lit(string name, Color color, float metallic, float smoothness, string texture = null, float tileMetres = 1f, string bumps = null)
         {
             Material material = Custom(name, "Universal Render Pipeline/Lit");
             material.SetColor("_BaseColor", color);
@@ -190,7 +216,7 @@ namespace SpaceGame.EditorTools
             var tiling = Vector2.one / tileMetres;
             material.SetTexture("_BaseMap", Load<Texture2D>($"Textures/{texture}.png"));
             material.SetTextureScale("_BaseMap", tiling);
-            string normalPath = $"{Root}/Textures/{texture}_Normal.png";
+            string normalPath = $"{Root}/Textures/{bumps ?? texture}_Normal.png";
             if (File.Exists(normalPath))
             {
                 material.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(normalPath));

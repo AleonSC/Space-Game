@@ -52,6 +52,9 @@ namespace SpaceGame.EditorTools
             Airlock.spacewalk = player.GetComponent<Spacewalk>();
             Airlock.module = root;
             Airlock.ramp = BuildRamp(root);
+            Docking.airlock = Airlock;
+            Docking.tube = BuildBoardingTube(root);
+            Docking.clamp = Sound(ship, "Audio/clamp.wav", 0.7f, 0f);
             Airlock.innerDoor = inner;
             Airlock.outerDoor = outer;
             Airlock.status = ScreenText(panel, "Status", new Vector3(0f, 0.04f, -0.07f), Quaternion.identity, new Vector2(0.52f, 0.22f));
@@ -182,9 +185,81 @@ namespace SpaceGame.EditorTools
             void Block(string name, Vector3 min, Vector3 max) => Solid(collision, name, (min + max) * 0.5f, max - min);
         }
 
-        static void MeshSolid(Transform parent, Renderer surface) =>
+        public static void MeshSolid(Transform parent, Renderer surface) =>
             Child(parent, surface.name + " Collision").gameObject.AddComponent<MeshCollider>().sharedMesh =
                 surface.GetComponent<MeshFilter>().sharedMesh;
+
+        // ---------------------------------------------------------------- Boarding tube
+
+        /// <summary>Slides out of the hatch, to the docking port of a station.</summary>
+        BoardingTube BuildBoardingTube(Transform module)
+        {
+            const int count = 32;
+            const float width = 1.6f, top = 2.13f;
+            Transform holder = Child(module, "Boarding Tube");
+            holder.localPosition = new Vector3(HatchFace, 0f, 0f);
+            holder.localRotation = Quaternion.LookRotation(Vector3.left);
+
+            var mesh = new MeshBuilder();
+            Vector2[] inner = Outline(0f), outer = Outline(0.05f), rib = Outline(0.11f), lip = Outline(-0.03f);
+            Ring(assets.fabric, assets.hullDark, inner, outer, 0f, 1f);
+            foreach (float z in new[] { 0f, 0.5f }) Ring(assets.trim, assets.hullAccent, lip, rib, z, z + 0.07f);
+            mesh.Box(assets.floor, new Vector3(0f, 0.005f, 0.5f), new Vector3(1f, 0.02f, 1f), 0f);
+            foreach (float x in new[] { -0.53f, 0.53f }) mesh.Box(assets.lightStrip, new Vector3(x, 0.012f, 0.53f), new Vector3(0.025f, 0.012f, 0.86f), 0f);
+
+            var tube = holder.gameObject.AddComponent<BoardingTube>();
+            tube.sections = new Transform[count];
+            Mesh shared = assets.Store(mesh.ToMesh("Boarding Tube"));
+            for (int i = 0; i < count; i++)
+            {
+                tube.sections[i] = Child(holder, "Section");
+                // Each a little smaller than the one before, so that they fit into each other
+                float size = 1f - i * 0.0015f;
+                Draw(tube.sections[i], "Model", shared, mesh.Materials).transform.localScale = new Vector3(size, 1f, 1f);
+                tube.sections[i].gameObject.SetActive(false);
+            }
+            tube.walls = new[]
+            {
+                Side(new Vector3(0f, -0.1f, 0f), new Vector3(width + 0.4f, 0.2f, 1f)), Side(new Vector3(0f, top + 0.1f, 0f), new Vector3(width + 0.4f, 0.2f, 1f)),
+                Side(new Vector3(-width * 0.5f - 0.1f, top * 0.5f, 0f), new Vector3(0.2f, top, 1f)), Side(new Vector3(width * 0.5f + 0.1f, top * 0.5f, 0f), new Vector3(0.2f, top, 1f))
+            };
+            tube.lamp = PointLight(holder, "Lamp", new Vector3(0f, 1.9f, 1f), new Color(0.88f, 0.95f, 1f), 0.8f, 5f);
+            tube.servo = Sound(holder, "Audio/door.wav", 0.6f, 0f);
+            tube.servo.pitch = 0.4f;
+            return tube;
+
+            BoxCollider Side(Vector3 center, Vector3 size)
+            {
+                var box = holder.gameObject.AddComponent<BoxCollider>();
+                box.center = center;
+                box.size = size;
+                return box;
+            }
+
+            // Straight up from the floor, with sloping corners at the top
+            Vector2[] Outline(float larger)
+            {
+                float half = width * 0.5f + larger, high = top + larger;
+                const float corner = 0.35f;
+                return new[] { new Vector2(-half, -larger), new Vector2(half, -larger), new Vector2(half, high - corner), new Vector2(half - corner, high), new Vector2(corner - half, high), new Vector2(-half, high - corner) };
+            }
+
+            void Ring(Material within, Material without, Vector2[] small, Vector2[] large, float from, float to)
+            {
+                var middle = new Vector2(0f, top * 0.5f);
+                for (int i = 0; i < small.Length; i++)
+                {
+                    int next = (i + 1) % small.Length;
+                    Vector2 a = small[i], b = small[next], c = large[i], d = large[next], outward = (a + b) * 0.5f - middle;
+                    mesh.Quad(within, At(a, from), At(b, from), At(b, to), At(a, to), -outward);
+                    mesh.Quad(without, At(c, from), At(d, from), At(d, to), At(c, to), outward);
+                    mesh.Quad(without, At(a, from), At(b, from), At(d, from), At(c, from), Vector3.back);
+                    mesh.Quad(without, At(a, to), At(b, to), At(d, to), At(c, to), Vector3.forward);
+                }
+            }
+
+            static Vector3 At(Vector2 point, float z) => new Vector3(point.x, point.y, z);
+        }
 
         // ---------------------------------------------------------------- Tether spots
 

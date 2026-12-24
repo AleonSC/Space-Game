@@ -58,7 +58,11 @@ namespace SpaceGame
             if (GameInput.ViewPressed) SetChaseView(!ChaseViewActive, 0.6f);
             if (GameInput.AllStopPressed) ship.AllStop();
             if (GameInput.WarpPressed) ship.warp.Toggle();
-            if (GameInput.LandPressed) ship.gear.Toggle();
+            if (GameInput.LandPressed)
+            {
+                if (ship.docking.Possible) ship.docking.Toggle();
+                else ship.gear.Toggle();
+            }
             ship.ChangeThrottle(GameInput.ThrottleChange * throttleRate * Time.deltaTime);
 
             if (GameInput.FreeLook) LookAround();

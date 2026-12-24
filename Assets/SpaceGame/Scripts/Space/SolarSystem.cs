@@ -196,7 +196,7 @@ namespace SpaceGame
             Color through = Nearest.SunThroughAir(-Nearest.Body.FromShip, toSun);
             sunLight.color = new Color(sunColor.r * through.r, sunColor.g * through.g, sunColor.b * through.b);
             sunLight.intensity = sunIntensity * daylight * visible;
-            RenderSettings.ambientLight = spaceAmbient + Nearest.SkyLight(-Nearest.Body.FromShip, toSun);
+            RenderSettings.ambientLight = (spaceAmbient + Nearest.SkyLight(-Nearest.Body.FromShip, toSun)) * ship.docking.Gloom;
             if (blackHole.Glow > 0f) ShineFromDisc(toSun);
         }
 

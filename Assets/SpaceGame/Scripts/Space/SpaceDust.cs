@@ -60,6 +60,7 @@ namespace SpaceGame
             // Fades on the way into the tesseract, where everything moves slowly
             float shown = tesseract.Inside ? Mathf.Clamp01(tesseract.InsideFor / 3f) : 1f - tesseract.Arriving;
             if (!tesseract.Inside) velocity *= shown;
+            if (ship.docking.Docked) shown = 0f; // none of it in the station
             Vector3 center = Vector3.zero;
             if (drone.Controlled)
             {
