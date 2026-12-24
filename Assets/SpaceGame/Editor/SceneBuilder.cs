@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "12";
+        const string Version = "13";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -188,8 +188,15 @@ namespace SpaceGame.EditorTools
             space.Tesseract.mission = mission;
             space.Tesseract.hud = hud;
             space.Tesseract.sun = space.Sun;
-            space.Tesseract.music = Loop(space.Tesseract.gameObject, "Audio/tesseract_loop.wav", 0f);
             hud.tesseract = space.Tesseract;
+
+            var music = game.AddComponent<Music>();
+            music.ship = ship.Flight;
+            music.space = AssetLibrary.Load<AudioClip>("Audio/Music/space.ogg");
+            music.planet = AssetLibrary.Load<AudioClip>("Audio/Music/planet.ogg");
+            music.station = AssetLibrary.Load<AudioClip>("Audio/Music/station.ogg");
+            music.blackHole = AssetLibrary.Load<AudioClip>("Audio/Music/black_hole.ogg");
+            music.tesseract = AssetLibrary.Load<AudioClip>("Audio/tesseract_loop.wav");
 
             var building = player.gameObject.AddComponent<BuildMode>();
             building.player = controller;

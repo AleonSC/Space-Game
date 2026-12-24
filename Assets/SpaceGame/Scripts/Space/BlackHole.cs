@@ -70,6 +70,8 @@ namespace SpaceGame
 
         /// <summary>The ship is in orbit and the engines can't change its course.</summary>
         public bool Caught { get; private set; }
+        /// <summary>So close that the pull is strong, or caught already.</summary>
+        public bool Pulling { get; private set; }
         /// <summary>How much of the sky can still be seen. 1 is all of it, 0 is nothing.</summary>
         public float Opening { get; private set; } = 1f;
 
@@ -232,6 +234,7 @@ namespace SpaceGame
 
             var distance = (float)From(ship.Position).magnitude;
             float strength = Caught ? 1f : ship.Pull / pullSpeed;
+            Pulling = strength > 0.3f;
             bool dark = Caught && distance < horizon * 1.0002f;
 
             // Only close by, so that the view fits in with what is around the hole
@@ -241,7 +244,7 @@ namespace SpaceGame
 
             FeelDisc(dark ? 0f : Daylight, dt);
 
-            Warn(Caught ? Gas > 0.35f ? Danger.Disc : Danger.Caught : strength > 0.3f ? Danger.Pulled : ship.Pull > 0f ? Danger.Near : Danger.None);
+            Warn(Caught ? Gas > 0.35f ? Danger.Disc : Danger.Caught : Pulling ? Danger.Pulled : ship.Pull > 0f ? Danger.Near : Danger.None);
 
             rumble.volume = Mathf.MoveTowards(rumble.volume, 0.7f * Mathf.Sqrt(strength) * Daylight, dt);
             rumble.pitch = 0.8f + 0.4f * strength;

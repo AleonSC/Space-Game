@@ -160,6 +160,22 @@ a light, and the ship drifts there in about 80 seconds.
 You can also fly around, at a third of the speed, or go outside. The light puts the ship back where it started.
 Beacons, damage and the ship you built stay as they were.
 
+## Your own music
+
+The music changes with where you are. To replace it, put mp3, ogg or wav files in these folders and press Play:
+
+| Folder in `Assets/Resources/My Music` | Plays |
+|---|---|
+| `Space` | In space: on board, on a spacewalk or with the drone |
+| `Planet` | Close to a planet (below 8 km), or on it |
+| `Station` | Aboard an abandoned station |
+| `Black Hole` | When the black hole pulls hard, until you fall in |
+| `Tesseract` | Inside the black hole |
+
+- A folder without music plays the music that comes with the game. Take your files out to get that back.
+- Music in `My Music` itself, outside the folders, is for everywhere that has none of its own.
+- One piece in a folder repeats, several are played in any order. Mp3 leaves a short silence when it repeats.
+
 ## Change it
 
 - `Scripts/`: gameplay. Flight feel is tuned on the **Ship** object in the inspector (`ShipFlight`),
@@ -174,6 +190,7 @@ Beacons, damage and the ship you built stay as they were.
   the look on the **Black Hole** material. **Disc Thickness** there also sets how high the ship skims.
 - Tesseract: speed and light on **Universe > Tesseract** (its menu has **Enter Now** for testing while playing),
   the look on the **Tesseract** material.
+- Music: how loud it is and how fast it changes on the **Game** object (`Music`).
 - New furniture: `Editor/ShipBuilder.Furniture.cs`.
 - The default ship and the rules for attaching parts: `Scripts/Build/ShipPlan.cs`. Kinds of blocks and colours: `Scripts/Build/Block.cs`.
   The largest size: `BlockGrid.Limits`. Sizes and power of the parts: `Scripts/Build/ShipPart.cs`, their models: `Editor/ShipBuilder.Kit.cs`.

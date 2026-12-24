@@ -25,7 +25,6 @@ namespace SpaceGame
         [Tooltip("Draws the lattice, all around the ship.")]
         public GameObject view;
         public NavPoint wayOut;
-        public AudioSource music;
 
         [Header("Taking shape")]
         [Tooltip("Where the ship arrives. The lattice runs along the axes, the way out is ahead.")]
@@ -112,18 +111,12 @@ namespace SpaceGame
             toLattice = Quaternion.FromToRotation(toLattice * outward, Vector3.forward) * toLattice;
         }
 
-        void Appear()
-        {
-            view.SetActive(true);
-            music.volume = 0f;
-            music.Play();
-        }
+        void Appear() => view.SetActive(true);
 
         void Disappear()
         {
             Arriving = 0f;
             view.SetActive(false);
-            music.Stop();
         }
 
         /// <summary>Takes the ship inside. Also in the component's menu in the inspector, for testing.</summary>
@@ -193,7 +186,6 @@ namespace SpaceGame
                 time += dt;
                 place += Flow(place) * dt;
                 attitude = toLattice * ship.Rotation;
-                music.volume = 0.55f * Reveal;
                 Draw();
                 return;
             }
@@ -218,7 +210,6 @@ namespace SpaceGame
                 return;
             }
 
-            music.volume = 0.55f * Reveal * (1f - Whiteout * 0.7f);
             Draw();
         }
 
