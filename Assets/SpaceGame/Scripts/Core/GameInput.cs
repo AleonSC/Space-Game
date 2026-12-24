@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace SpaceGame
 {
-    /// <summary>All player input in one place. Keyboard + mouse and gamepad.</summary>
+    /// <summary>All player input in one place. Keyboard + mouse and gamepad. The keys are in <see cref="Controls"/>.</summary>
     public static class GameInput
     {
         const float MouseSensitivity = 0.08f;   // degrees per pixel
@@ -100,76 +100,87 @@ namespace SpaceGame
             interactConsumedFrame = -1;
             lastWheelStep = 0f;
 
+            Controls.Load();
+
             move = map.AddAction("Move", InputActionType.Value);
             move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
-                .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
+                .With("Up", Controls.Get(Control.WalkForward).standard).With("Down", Controls.Get(Control.WalkBack).standard)
+                .With("Left", Controls.Get(Control.WalkLeft).standard).With("Right", Controls.Get(Control.WalkRight).standard);
+            // The first binding is the composite itself
+            Controls.Connect(Control.WalkForward, move, 1);
+            Controls.Connect(Control.WalkBack, move, 2);
+            Controls.Connect(Control.WalkLeft, move, 3);
+            Controls.Connect(Control.WalkRight, move, 4);
             move.AddBinding("<Gamepad>/leftStick");
 
             lookMouse = map.AddAction("Look Mouse", InputActionType.Value, "<Mouse>/delta");
             lookStick = map.AddAction("Look Stick", InputActionType.Value, "<Gamepad>/rightStick");
-            sprint = Button("Sprint", "<Keyboard>/leftShift", "<Gamepad>/leftStickPress");
-            jump = Button("Jump", "<Keyboard>/space", "<Gamepad>/buttonSouth");
-            interact = Button("Interact", "<Keyboard>/f", "<Gamepad>/buttonWest");
+            sprint = Button(Control.Sprint, "<Gamepad>/leftStickPress");
+            jump = Button(Control.Jump, "<Gamepad>/buttonSouth");
+            interact = Button(Control.Use, "<Gamepad>/buttonWest");
 
             steerStick = map.AddAction("Steer", InputActionType.Value, "<Gamepad>/leftStick");
-            throttle = Axis("Throttle", "<Keyboard>/s", "<Keyboard>/w", "<Gamepad>/leftTrigger", "<Gamepad>/rightTrigger");
-            strafeX = Axis("Strafe X", "<Keyboard>/a", "<Keyboard>/d", "<Gamepad>/dpad/left", "<Gamepad>/dpad/right");
-            strafeY = Axis("Strafe Y", "<Keyboard>/leftCtrl", "<Keyboard>/space", "<Gamepad>/dpad/down", "<Gamepad>/dpad/up");
-            roll = Axis("Roll", "<Keyboard>/q", "<Keyboard>/e", "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder");
-            boost = Button("Boost", "<Keyboard>/leftShift", "<Gamepad>/buttonSouth");
-            allStop = Button("All Stop", "<Keyboard>/x", "<Gamepad>/buttonEast");
-            freeLook = Button("Free Look", "<Mouse>/rightButton", "<Gamepad>/leftStickPress");
-            view = Button("View", "<Keyboard>/v", "<Gamepad>/buttonNorth");
-            nextTarget = Button("Next Target", "<Keyboard>/t", "<Gamepad>/rightStickPress");
-            warp = Button("Warp", "<Keyboard>/r");
+            throttle = Axis("Throttle", Control.ThrottleDown, Control.ThrottleUp, "<Gamepad>/leftTrigger", "<Gamepad>/rightTrigger");
+            strafeX = Axis("Strafe X", Control.StrafeLeft, Control.StrafeRight, "<Gamepad>/dpad/left", "<Gamepad>/dpad/right");
+            strafeY = Axis("Strafe Y", Control.Down, Control.Up, "<Gamepad>/dpad/down", "<Gamepad>/dpad/up");
+            roll = Axis("Roll", Control.RollLeft, Control.RollRight, "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder");
+            boost = Button(Control.Boost, "<Gamepad>/buttonSouth");
+            allStop = Button(Control.Stop, "<Gamepad>/buttonEast");
+            freeLook = Button(Control.LookAround, "<Gamepad>/leftStickPress");
+            view = Button(Control.View, "<Gamepad>/buttonNorth");
+            nextTarget = Button(Control.NextTarget, "<Gamepad>/rightStickPress");
+            warp = Button(Control.Warp);
             Together(warp, "<Gamepad>/buttonSouth", "<Gamepad>/buttonNorth");
-            land = Button("Land", "<Keyboard>/g");
+            land = Button(Control.Land);
             Together(land, "<Gamepad>/buttonSouth", "<Gamepad>/buttonEast");
 
-            reel = Button("Reel In", "<Keyboard>/r", "<Gamepad>/buttonNorth");
+            reel = Button(Control.Reel, "<Gamepad>/buttonNorth");
 
-            build = Button("Build", "<Keyboard>/b", "<Gamepad>/dpad/up");
-            place = Button("Place", "<Mouse>/leftButton", "<Gamepad>/rightTrigger");
-            cancel = Button("Cancel", "<Mouse>/rightButton", "<Gamepad>/buttonEast");
-            turn = Button("Turn", "<Keyboard>/r", "<Gamepad>/rightShoulder");
-            paint = Button("Paint", "<Keyboard>/c", "<Gamepad>/leftShoulder");
-            remove = Button("Remove", "<Keyboard>/x", "<Gamepad>/buttonNorth");
-            undo = Button("Undo", "<Keyboard>/z", "<Gamepad>/dpad/down");
-            buildView = Button("Build View", "<Keyboard>/tab", "<Gamepad>/buttonWest");
-            newShip = Button("New Ship", "<Keyboard>/n");
+            build = Button(Control.Build, "<Gamepad>/dpad/up");
+            place = Button(Control.Place, "<Gamepad>/rightTrigger");
+            cancel = Button(Control.Cancel, "<Gamepad>/buttonEast");
+            turn = Button(Control.Turn, "<Gamepad>/rightShoulder");
+            paint = Button(Control.Colour, "<Gamepad>/leftShoulder");
+            remove = Button(Control.Remove, "<Gamepad>/buttonNorth");
+            undo = Button(Control.Undo, "<Gamepad>/dpad/down");
+            buildView = Button(Control.BuildView, "<Gamepad>/buttonWest");
+            newShip = Button(Control.NewShip);
             Together(newShip, "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder");
-            swap = Button("Swap", "<Keyboard>/f", "<Gamepad>/leftStickPress");
-            pick = Button("Pick", "<Mouse>/middleButton");
+            swap = Button(Control.Swap, "<Gamepad>/leftStickPress");
+            pick = Button(Control.Pick);
             wheel = map.AddAction("Wheel", InputActionType.Value, "<Mouse>/scroll/y");
-            nextItem = Button("Next Item", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right");
-            previousItem = Button("Previous Item", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left");
-            nextGroup = Button("Next Group", "<Keyboard>/e", "<Gamepad>/rightStickPress");
-            previousGroup = Button("Previous Group", "<Keyboard>/q");
+            nextItem = Button(Control.NextItem, "<Gamepad>/dpad/right");
+            previousItem = Button(Control.PreviousItem, "<Gamepad>/dpad/left");
+            nextGroup = Button(Control.NextGroup, "<Gamepad>/rightStickPress");
+            previousGroup = Button(Control.PreviousGroup);
 
-            pause = Button("Pause", "<Keyboard>/escape", "<Gamepad>/start");
-            help = Button("Help", "<Keyboard>/h", "<Gamepad>/select");
+            pause = map.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
+            pause.AddBinding("<Gamepad>/start");
+            help = Button(Control.Help, "<Gamepad>/select");
 
-            map.Enable();
+            Controls.Apply();
+            InputSystem.onDeviceChange -= Controls.OnDeviceChange;
+            InputSystem.onDeviceChange += Controls.OnDeviceChange;
         }
 
-        static InputAction Button(string name, params string[] bindings)
+        static InputAction Button(Control control, params string[] gamepad)
         {
-            InputAction action = map.AddAction(name, InputActionType.Button);
-            foreach (string binding in bindings) action.AddBinding(binding);
+            InputAction action = map.AddAction(control.ToString(), InputActionType.Button, Controls.Get(control).standard);
+            Controls.Connect(control, action, 0);
+            foreach (string binding in gamepad) action.AddBinding(binding);
             return action;
         }
 
         static void Together(InputAction action, string held, string pressed) =>
             action.AddCompositeBinding("OneModifier").With("Modifier", held).With("Binding", pressed);
 
-        static InputAction Axis(string name, params string[] negativePositivePairs)
+        static InputAction Axis(string name, Control negative, Control positive, string gamepadNegative, string gamepadPositive)
         {
             InputAction action = map.AddAction(name, InputActionType.Value);
-            for (int i = 0; i < negativePositivePairs.Length; i += 2)
-                action.AddCompositeBinding("1DAxis")
-                    .With("Negative", negativePositivePairs[i])
-                    .With("Positive", negativePositivePairs[i + 1]);
+            action.AddCompositeBinding("1DAxis").With("Negative", Controls.Get(negative).standard).With("Positive", Controls.Get(positive).standard);
+            Controls.Connect(negative, action, 1); // the first binding is the composite itself
+            Controls.Connect(positive, action, 2);
+            action.AddCompositeBinding("1DAxis").With("Negative", gamepadNegative).With("Positive", gamepadPositive);
             return action;
         }
     }

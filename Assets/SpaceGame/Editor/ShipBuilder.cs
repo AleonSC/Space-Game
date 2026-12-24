@@ -282,7 +282,15 @@ namespace SpaceGame.EditorTools
                 var position = new Vector3(column * 0.62f, 0.90f, 5.02f - Mathf.Abs(column) * 0.06f);
                 Quaternion turn = Quaternion.Euler(0f, column * 18f, 0f) * Quaternion.Euler(28f, 0f, 0f);
                 texts[i] = ScreenText(displays, "Screen Text", position + turn * new Vector3(0f, 0f, -0.034f), turn, new Vector2(0.51f, 0.26f));
+                texts[i].lineSpacing = 0.92f;
+                texts[i].rectTransform.offsetMin = new Vector2(26f, 14f);
+                texts[i].rectTransform.offsetMax = new Vector2(-20f, -14f);
+                Image frame = HudBuilder.Sliced(texts[i].transform.parent, "Frame", "button", HudBuilder.Center, Vector2.zero, Vector2.zero, new Color(0.45f, 0.9f, 1f, 0.5f));
+                HudBuilder.Stretch(frame.rectTransform);
+                frame.transform.SetAsFirstSibling();
             }
+            Display.throttle = HudBuilder.Bar(texts[1].transform.parent, "THROTTLE", new Vector2(0f, 26f), 450f);
+            Display.integrity = HudBuilder.Bar(texts[2].transform.parent, "HULL", new Vector2(0f, 26f), 450f);
             Display.navigation = texts[0];
             Display.flight = texts[1];
             Display.systems = texts[2];

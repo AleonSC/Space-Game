@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "13";
+        const string Version = "14";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -125,8 +125,10 @@ namespace SpaceGame.EditorTools
             dust.tesseract = space.Tesseract;
             dust.drone = ship.Drone;
 
-            Hud hud = HudBuilder.Build();
+            Hud hud = HudBuilder.Build(assets.blockColors);
             var game = new GameObject("Game", typeof(GameSession));
+            var session = game.GetComponent<GameSession>();
+            session.menu = MenuBuilder.Build(session);
             var mission = game.AddComponent<Mission>();
             mission.seat = ship.Seat;
             mission.hud = hud;

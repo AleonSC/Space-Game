@@ -140,7 +140,7 @@ namespace SpaceGame
             Connect();
             if (explained) return;
             explained = true;
-            hud.ShowMessage("Beacons can be recovered with the drone too. F brings it back.", 7f);
+            hud.ShowMessage($"Beacons can be recovered with the drone too. {Control.Use.Key()} brings it back.", 7f);
         }
 
         void Connect()
