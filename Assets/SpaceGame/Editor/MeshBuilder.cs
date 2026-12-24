@@ -251,6 +251,44 @@ namespace SpaceGame.EditorTools
                 }
         }
 
+        /// <summary>A model from a file.</summary>
+        /// <param name="find">Gives the material to use for the name of one in the file.</param>
+        public void Model(GameObject model, System.Func<string, Material> find)
+        {
+            foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>())
+            {
+                Mesh mesh = filter.sharedMesh;
+                Material[] named = filter.GetComponent<MeshRenderer>().sharedMaterials;
+                Matrix4x4 place = Transform * filter.transform.localToWorldMatrix, turn = place.inverse.transpose;
+                Vector3[] vertices = mesh.vertices, normals = mesh.normals;
+                Vector2[] uvs = mesh.uv;
+                for (int i = 0; i < mesh.subMeshCount; i++)
+                {
+                    Part part = PartFor(find(named[i].name));
+                    var added = new Dictionary<int, int>();
+                    foreach (int vertex in mesh.GetTriangles(i))
+                    {
+                        if (!added.TryGetValue(vertex, out int index))
+                        {
+                            index = part.vertices.Count;
+                            added.Add(vertex, index);
+                            AddVertex(part, place.MultiplyPoint3x4(vertices[vertex]), turn.MultiplyVector(normals[vertex]).normalized, uvs[vertex]);
+                        }
+                        part.triangles.Add(index);
+                    }
+                }
+            }
+        }
+
+        /// <summary>The space that everything together takes up.</summary>
+        public Bounds Extent()
+        {
+            var all = new Bounds(parts[0].vertices[0], Vector3.zero);
+            foreach (Part part in parts)
+                foreach (Vector3 vertex in part.vertices) all.Encapsulate(vertex);
+            return all;
+        }
+
         public Mesh ToMesh(string name)
         {
             var mesh = new Mesh { name = name };

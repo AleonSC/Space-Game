@@ -153,7 +153,11 @@ namespace SpaceGame
         {
             if (dt <= 0f) return;
             bool inside = tesseract.Inside; // out there, nothing moves
-            if (!inside) space.Advance(dt, Position);
+            if (!inside)
+            {
+                space.Advance(dt, Position);
+                TurnAlong();
+            }
             if (!EnginesOnline)
             {
                 controls = default;
@@ -181,6 +185,16 @@ namespace SpaceGame
                 Position = Vector3.zero;
             }
             space.Place(Position);
+        }
+
+        /// <summary>Close to a planet, the ship goes around with it.</summary>
+        void TurnAlong()
+        {
+            Vector3 position = Position;
+            Quaternion turn = space.Carry(ref position);
+            Position = position;
+            Velocity = turn * Velocity;
+            Rotation = (turn * Rotation).normalized;
         }
 
         void FlyByItself(float dt)

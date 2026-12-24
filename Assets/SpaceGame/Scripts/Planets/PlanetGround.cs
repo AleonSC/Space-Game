@@ -73,7 +73,7 @@ namespace SpaceGame
             };
         }
 
-        /// <param name="viewer">The camera, from the centre of the planet.</param>
+        /// <param name="viewer">The camera, from the centre of the planet and turning along with it.</param>
         /// <param name="ship">In universe space. What is far away shrinks towards it.</param>
         /// <returns>False while there is nothing to draw yet.</returns>
         public bool Refresh(Vector3d viewer, CelestialBody body, Vector3 ship)
@@ -106,7 +106,8 @@ namespace SpaceGame
             foreach (Node node in drawn)
             {
                 Transform view = node.view.transform;
-                view.localPosition = (Vector3)(ship + (body.Center + node.center - ship) * body.Scale);
+                view.localPosition = (Vector3)(ship + (body.Center + body.ToSpace(node.center) - ship) * body.Scale);
+                view.localRotation = body.Attitude;
                 view.localScale = Vector3.one * body.Scale;
                 if (!node.view.activeSelf) node.view.SetActive(true);
             }

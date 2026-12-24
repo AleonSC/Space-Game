@@ -2,6 +2,7 @@
 // Include it after declaring the material properties below. Positions are relative to the centre of the planet,
 // and lengths are in planet radii.
 //   _Planet       centre (world space) and radius
+//   _Turn         from universe space to the turning ground, as a quaternion
 //   _AirDepth     how much red, green and blue light the air catches looking straight up, and how much dust there is
 //   _AirHeight    up here the air is about a third as dense as on the ground
 //   _Clouds, _CloudHeight
@@ -17,6 +18,19 @@ float4 _SunDisc;  // w is how big it looks (radians)
 float4x4 _SkyRotation;
 
 static const float AirTop = 8.0; // in air heights
+
+/// A direction in world space, on the turning ground. The map and the clouds are fixed to that.
+float3 ToGround(float3 direction)
+{
+    float3 v = mul((float3x3)_SkyRotation, direction);
+    return v + 2.0 * cross(_Turn.xyz, cross(_Turn.xyz, v) + _Turn.w * v);
+}
+
+/// The other way round.
+float3 FromGround(float3 v)
+{
+    return mul(v + 2.0 * cross(_Turn.xyz, cross(_Turn.xyz, v) - _Turn.w * v), (float3x3)_SkyRotation);
+}
 
 float AirDensity(float radius)
 {
@@ -61,7 +75,7 @@ float3 SkyLight(float3 position)
 float CloudCover(float3 direction, float pixel)
 {
     if (_Clouds <= 0.0) return 0.0;
-    float3 place = mul((float3x3)_SkyRotation, direction); // so they do not turn with the ship
+    float3 place = ToGround(direction); // so they turn with the planet, and not with the ship
     float angle = _Time.y * 0.00015, s = sin(angle), c = cos(angle);
     place = float3(place.x * c + place.z * s, place.y, place.z * c - place.x * s);
 

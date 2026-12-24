@@ -10,6 +10,7 @@ Shader "SpaceGame/Planet"
         [NoScaleOffset][Normal] _DetailBump("Ground up close, bumps", 2D) = "bump" {}
         _DetailStrength("Detail Strength", Range(0, 2)) = 1
         [HideInInspector] _Planet("Planet", Vector) = (0, 0, 0, 1)
+        [HideInInspector] _Turn("Turn", Vector) = (0, 0, 0, 1)
         [HideInInspector] _AirDepth("Air Depth", Vector) = (0, 0, 0, 0)
         [HideInInspector] _AirHeight("Air Height", Float) = 0.02
         [HideInInspector] _Clouds("Clouds", Float) = 0
@@ -39,6 +40,7 @@ Shader "SpaceGame/Planet"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Planet;
+                float4 _Turn;
                 float4 _AirDepth;
                 float _AirHeight;
                 float _Clouds;
@@ -90,7 +92,7 @@ Shader "SpaceGame/Planet"
             }
 
             #if defined(_GROUND)
-            // From three sides, so it is not stretched on slopes. In universe space.
+            // From three sides, so it is not stretched on slopes. All directions are on the turning ground.
             float3 DetailColor(float3 place, float3 sides, float repeat)
             {
                 return SAMPLE_TEXTURE2D(_DetailMap, sampler_DetailMap, place.zy / repeat).rgb * sides.x +
@@ -166,8 +168,8 @@ Shader "SpaceGame/Planet"
                 float3 ray = normalize(input.positionWS - _WorldSpaceCameraPos);
                 float pixel = max(length(ddx(ray)), length(ddy(ray)));
 
-                // Where it is on the map. The map has no turn in it, it is the same as universe space.
-                float3 direction = normalize(mul((float3x3)_SkyRotation, up));
+                // Where it is on the map, which turns with the planet
+                float3 direction = normalize(ToGround(up));
                 float2 uv = float2(1.0 - atan2(direction.z, direction.x) / TWO_PI, acos(clamp(-direction.y, -1.0, 1.0)) / PI);
                 float2 across = ddx(uv), down = ddy(uv);
                 across.x -= round(across.x); // at the seam
@@ -179,8 +181,8 @@ Shader "SpaceGame/Planet"
                 #if defined(_GROUND)
                 albedo = lerp(albedo, input.color.rgb, input.detail.w);
                 land = lerp(land, input.color.a, input.detail.w);
-                float3 toUniverse = mul((float3x3)_SkyRotation, normal);
-                float3 sides = pow(abs(toUniverse), 4.0);
+                float3 onGround = ToGround(normal);
+                float3 sides = pow(abs(onGround), 4.0);
                 sides /= sides.x + sides.y + sides.z;
                 float metres = distance(input.positionWS, _WorldSpaceCameraPos);
                 float close = saturate(1.0 - metres / 90.0) * _DetailStrength, wider = saturate(1.0 - metres / 1500.0) * _DetailStrength;
@@ -191,20 +193,20 @@ Shader "SpaceGame/Planet"
                     // The sum of the texture's colours is about 1.4 on average
                     float3 rough = lerp(1.0, dot(coarse, 0.7), wider * 0.8) * max(0.3, lerp(1.0, dot(fine, 1.4) - 1.0, close));
                     albedo *= lerp(1.0, rough, land);
-                    normal = normalize(normal + mul(bumps * (land * 1.4), (float3x3)_SkyRotation));
+                    normal = normalize(normal + FromGround(bumps * (land * 1.4)));
                 }
                 if (land < 0.99)
                 {
                     // Waves, on whatever is flat here
                     float3 side = normalize(cross(up, abs(up.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0))), ahead = cross(side, up);
-                    float3 sea = mul(input.detail.xyz, (float3x3)_SkyRotation);
+                    float3 sea = FromGround(input.detail.xyz);
                     float2 slope = Waves(float2(dot(sea, side), dot(sea, ahead)), pixel * metres / max(abs(dot(ray, up)), 0.05));
                     normal = normalize(lerp(up + side * slope.x + ahead * slope.y, normal, land));
                 }
                 #else
                 float3 bump = UnpackNormal(SAMPLE_TEXTURE2D_GRAD(_BumpMap, sampler_BumpMap, uv, across, down));
                 float3 east = normalize(cross(float3(0.0, 1.0, 1e-4), direction)), north = cross(direction, east);
-                normal = normalize(mul(direction * bump.z + east * bump.x + north * bump.y, (float3x3)_SkyRotation));
+                normal = normalize(FromGround(direction * bump.z + east * bump.x + north * bump.y));
                 #endif
 
                 float3 color = Lit(albedo, land, normal, up, place, ray, pixel, input);

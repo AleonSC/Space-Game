@@ -47,7 +47,8 @@ namespace SpaceGame
 
         State state;
         Planet planet;
-        Vector3d around, spot, best; // from the centre of the planet
+        // From the centre of the planet, and turning along with its ground
+        Vector3d around, spot, best;
         Vector3 heading;
         int tried;
         float bestSpread;
@@ -90,7 +91,7 @@ namespace SpaceGame
             if (Landed) Settle();
         }
 
-        /// <summary>Where the ship stands, from the centre of the planet.</summary>
+        /// <summary>Where the ship stands, from the centre of the planet and turning along with it.</summary>
         public Vector3d Stand(out CelestialBody body)
         {
             body = planet.Body;
@@ -98,6 +99,7 @@ namespace SpaceGame
         }
 
         /// <summary>Stands on the ground, as in an earlier session.</summary>
+        /// <param name="rotation">Of the ship, on the turning ground.</param>
         public void Restore(CelestialBody body, Vector3d place, Quaternion rotation)
         {
             planet = Array.Find(space.planets, other => other.Body == body);
@@ -145,16 +147,17 @@ namespace SpaceGame
 
             ship.warp.Stop();
             planet = space.Nearest;
-            heading = ship.Rotation * Vector3.forward;
+            Quaternion rotation = Quaternion.Inverse(planet.Body.Attitude) * ship.Rotation; // on the ground
+            heading = rotation * Vector3.forward;
             Vector3d here = space.FromPlanet(ship.Position);
-            Vector3 up = space.Up(ship.Position);
+            Vector3 up = (Vector3)here.normalized;
             // Nose down there is no heading, but the top of the ship points somewhere
-            if (Vector3.Cross(heading, up).magnitude < 0.3f) heading = ship.Rotation * Vector3.up * -Mathf.Sign(Vector3.Dot(heading, up));
+            if (Vector3.Cross(heading, up).magnitude < 0.3f) heading = rotation * Vector3.up * -Mathf.Sign(Vector3.Dot(heading, up));
 
             around = here;
             NavPoint target = mission.Target;
             if (target != null && target.Body == planet.Body && target.CenterDistance < highest * 1.5f && !target.GetComponent<Planet>())
-                around = here + target.FromShip;
+                around = here + planet.Body.ToGround(target.FromShip);
             tried = 0;
             bestSpread = float.MaxValue;
             state = State.Searching;
@@ -269,16 +272,30 @@ namespace SpaceGame
         /// <summary>Moves the ship. Called instead of the normal flight model while <see cref="Active"/>.</summary>
         public void Fly(ref Vector3 position, ref Vector3 velocity, ref Quaternion rotation, float dt)
         {
-            Vector3d center = planet.Body.Center;
+            // Seen from the ground, which turns
+            CelestialBody body = planet.Body;
+            Quaternion toGround = Quaternion.Inverse(body.Attitude);
+            Vector3d here = body.ToGround(position - body.Center);
+            velocity = toGround * velocity;
+            rotation = toGround * rotation;
+            FlyOverGround(ref here, ref velocity, ref rotation, dt);
+            position = (Vector3)(body.Center + body.ToSpace(here));
+            velocity = body.Attitude * velocity;
+            rotation = (body.Attitude * rotation).normalized;
+        }
+
+        /// <param name="here">From the centre of the planet.</param>
+        void FlyOverGround(ref Vector3d here, ref Vector3 velocity, ref Quaternion rotation, float dt)
+        {
             if (state == State.Landed)
             {
                 velocity = Vector3.zero;
-                position = (Vector3)(center + spot);
+                here = spot;
+                rotation = Level((Vector3)spot.normalized);
                 if (ship.controls.strafe.y > 0.5f) TakeOff();
                 return;
             }
 
-            Vector3d here = position - center;
             Vector3 up = (Vector3)here.normalized, wanted = Vector3.zero;
             if (state == State.Searching) Search();
             if (state == State.Flying) return;
@@ -299,16 +316,16 @@ namespace SpaceGame
                 velocity = Vector3.MoveTowards(velocity, wanted, Braking(here, up, velocity) * dt);
                 if (aside < 0.05f && above + Vector3.Dot(velocity, up) * dt <= 0.02f && tilt < 0.5f)
                 {
-                    TouchDown(ref position, ref velocity, ref rotation);
+                    TouchDown(ref here, ref velocity, ref rotation);
                     return;
                 }
-                position += velocity * dt;
-                if (aside > 3f) StayAbove(ref position, ref velocity, up, tilt);
+                here += velocity * dt;
+                if (aside > 3f) StayAbove(ref here, ref velocity, up, tilt);
                 return;
             }
             velocity = Vector3.MoveTowards(velocity, wanted, Braking(here, up, velocity) * dt);
-            position += velocity * dt;
-            if (state == State.Searching) StayAbove(ref position, ref velocity, up, tilt);
+            here += velocity * dt;
+            if (state == State.Searching) StayAbove(ref here, ref velocity, up, tilt);
         }
 
         /// <summary>As hard as it takes. The pilot may come in much too fast.</summary>
@@ -318,12 +335,12 @@ namespace SpaceGame
             return Mathf.Max(thrust, velocity.magnitude, falling * falling / Mathf.Max(1f, Room(here) - 5f));
         }
 
-        void StayAbove(ref Vector3 position, ref Vector3 velocity, Vector3 up, float tilt)
+        void StayAbove(ref Vector3d here, ref Vector3 velocity, Vector3 up, float tilt)
         {
             float needed = Mathf.Lerp(floorHeight + 2.5f, ship.Reach + 1f, tilt / 45f);
-            float missing = needed - Room(position - planet.Body.Center);
+            float missing = needed - Room(here);
             if (missing <= 0f) return;
-            position += up * missing;
+            here += up * missing;
             velocity -= up * Mathf.Min(0f, Vector3.Dot(velocity, up));
         }
 
@@ -354,12 +371,12 @@ namespace SpaceGame
         /// <summary>The fastest it can go and still stop in time.</summary>
         float Speed(float distance) => Mathf.Min(distance * 0.9f, 0.6f * Mathf.Sqrt(2f * thrust * distance), fastest);
 
-        void TouchDown(ref Vector3 position, ref Vector3 velocity, ref Quaternion rotation)
+        void TouchDown(ref Vector3d here, ref Vector3 velocity, ref Quaternion rotation)
         {
             state = State.Landed;
             velocity = Vector3.zero;
             rotation = Level((Vector3)spot.normalized);
-            position = (Vector3)(planet.Body.Center + spot);
+            here = spot;
             cameraRig.Shake(0.45f);
             touchdown.Play();
             hud.ShowMessage(hud.airlock.isActiveAndEnabled

@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace SpaceGame
 {
-    /// <summary>A planet you can land on: its ground, air, light and gravity. Sits next to its <see cref="CelestialBody"/>.</summary>
+    /// <summary>
+    /// A planet you can land on: its ground, air, light and gravity. Sits next to its <see cref="CelestialBody"/>.
+    /// Places on the ground turn along with it, see <see cref="CelestialBody.ToGround"/>.
+    /// </summary>
     [RequireComponent(typeof(CelestialBody))]
     public class Planet : MonoBehaviour
     {
@@ -11,6 +14,7 @@ namespace SpaceGame
         public const float HighestGround = 3500f;
 
         static readonly int Place = Shader.PropertyToID("_Planet");
+        static readonly int Turn = Shader.PropertyToID("_Turn");
         static readonly int AirDepth = Shader.PropertyToID("_AirDepth");
         static readonly int AirHeight = Shader.PropertyToID("_AirHeight");
         static readonly int Clouds = Shader.PropertyToID("_Clouds");
@@ -94,11 +98,17 @@ namespace SpaceGame
         {
             Vector4 place = transform.position;
             place.w = Body.radius * Body.Scale;
-            foreach (Material material in materials) material.SetVector(Place, place);
+            Quaternion toGround = Quaternion.Inverse(Body.Attitude);
+            var turn = new Vector4(toGround.x, toGround.y, toGround.z, toGround.w);
+            foreach (Material material in materials)
+            {
+                material.SetVector(Place, place);
+                material.SetVector(Turn, turn);
+            }
 
             if (nearest && Body.FromShip.magnitude < Body.radius * 6.0)
             {
-                Vector3d viewer = (Vector3d)(ship.Position + ship.Rotation * eye) - Body.Center;
+                Vector3d viewer = Body.ToGround(ship.Position + ship.Rotation * eye - Body.Center);
                 detailed = true;
                 ball.enabled = !ground.Refresh(viewer, Body, ship.Position);
             }
@@ -110,12 +120,12 @@ namespace SpaceGame
 
         // ---------------------------------------------------------------- Ground
 
-        /// <summary>How far the ground is from the centre in this direction.</summary>
+        /// <summary>How far the ground is from the centre in this direction, on the turning ground.</summary>
         /// <param name="height">Above the sea. Below 0 there is water on top.</param>
         public double Surface(Vector3d direction, out float height) => GroundPatch.SurfaceAt(Shape, direction, FinestLevel, out height);
 
         /// <summary>Metres above the ground or the sea.</summary>
-        /// <param name="fromCenter">A place, relative to the centre of the planet.</param>
+        /// <param name="fromCenter">A place on the turning ground, relative to the centre of the planet.</param>
         public double Altitude(Vector3d fromCenter)
         {
             double distance = fromCenter.magnitude, above = distance - Body.radius;

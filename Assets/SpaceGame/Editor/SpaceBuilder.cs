@@ -58,15 +58,19 @@ namespace SpaceGame.EditorTools
 
             Planet cinder = BuildPlanet("Cinder", sun, 30000f, 8000000f, 40f, new Vector3(-0.35f, 0.1f, 0.94f), PlanetKind.Craters, 11);
             cinder.gravity = 2.4f;
+            cinder.Body.turnMinutes = 20f;
 
             Planet thalassa = BuildPlanet("Thalassa", sun, 60000f, 16000000f, 60f, -ToSun, PlanetKind.Ocean, 4);
             thalassa.gravity = 9.2f;
+            thalassa.Body.turnMinutes = 24f;
             thalassa.clouds = 0.42f;
             thalassa.cloudHeight = 2700f;
             BuildAir(thalassa, 1500f, new Vector3(0.05f, 0.12f, 0.29f), 0.045f);
 
             Planet goliath = BuildPlanet("Goliath", sun, 110000f, 35000000f, 120f, new Vector3(-0.25f, 0.12f, 0.96f), PlanetKind.Desert, 23);
             goliath.gravity = 12.5f;
+            goliath.Body.turnMinutes = 30f;
+            goliath.Body.pole = RingTilt * Vector3.up;
             goliath.clouds = 0.22f;
             goliath.cloudHeight = 4800f;
             BuildAir(goliath, 2300f, new Vector3(0.17f, 0.115f, 0.07f), 0.09f);
@@ -164,7 +168,7 @@ namespace SpaceGame.EditorTools
         void BuildRings(Planet planet)
         {
             Transform rings = ShipBuilder.Child(planet.transform, "Rings");
-            rings.localRotation = RingTilt;
+            // Around the equator: RingTilt is also the tilt of the planet
             rings.localScale = Vector3.one * (planet.Body.radius * 2.4f);
             Render(rings, assets.Store(SpaceMeshes.Ring("Rings", 0.55f, 256)), assets.rings).shadowCastingMode = ShadowCastingMode.Off;
         }
@@ -367,11 +371,16 @@ namespace SpaceGame.EditorTools
         }
 
         /// <summary>A beacon on the closest dry and flat ground, with a beam of light to find it by.</summary>
+        /// <param name="direction">From the centre of the planet, when the game starts.</param>
         void GroundBeacon(string label, Planet planet, Vector3 direction)
         {
-            Vector3d place = FlatPlace(planet, direction.normalized);
+            planet.Body.MoveTo(0.0);
+            Vector3d place = FlatPlace(planet, (Vector3)planet.Body.ToGround(direction.normalized));
             var up = (Vector3)place.normalized;
-            NavPoint nav = Beacon(label, planet.transform, (Vector3)(place + (Vector3d)up * 2.8));
+            // As a child of the planet it would shake while that turns, so far away from its centre
+            CelestialBody site = Body(label + " Site", planet.Body, 0f, up, (float)place.magnitude + 2.8f, 0f);
+            site.onGround = true;
+            NavPoint nav = Beacon(label, site.transform, Vector3.zero);
             nav.transform.localRotation = Quaternion.FromToRotation(Vector3.up, up);
             nav.warpHeight = 3600f;
             nav.warpStop = 3900f;
@@ -403,9 +412,9 @@ namespace SpaceGame.EditorTools
             throw new System.InvalidOperationException($"No flat ground on {planet.name}");
         }
 
-        /// <summary>Where the sun will be highest after the planet has gone this far around it (degrees).</summary>
+        /// <summary>Where the sun will be highest after the planet has turned about this far (degrees).</summary>
         static Vector3 MorningSide(Planet planet, float degrees) =>
-            Quaternion.AngleAxis(degrees, planet.Body.axis) * -planet.Body.direction;
+            Quaternion.AngleAxis(-degrees, planet.Body.pole) * -planet.Body.direction;
 
         // ---------------------------------------------------------------- Helpers
 

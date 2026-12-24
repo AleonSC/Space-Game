@@ -27,6 +27,7 @@ namespace SpaceGame.EditorTools
             Armchair();
             Chair();
             Stool();
+            Model("beanbag", "Bean bag");
             category = "Tables";
             Dinette();
             Table();
@@ -46,6 +47,12 @@ namespace SpaceGame.EditorTools
             Monitor();
             Servers();
             Treadmill();
+            category = "Leisure";
+            ArcadeCabinet();
+            Model("telescope", "Telescope");
+            Model("guitar", "Guitar");
+            SmallModel("recordplayer", "Record player");
+            SmallModel("chess", "Chess board");
             category = "Engineering";
             Reactor();
             CoolantTanks();
@@ -54,6 +61,9 @@ namespace SpaceGame.EditorTools
             category = "Plants";
             TallPlant();
             PottedPlant();
+            SmallModel("bonsai", "Bonsai");
+            SmallModel("cactus", "Cactus");
+            SmallModel("flowers", "Vase of flowers");
             Planter();
             GrowRack();
             Aquarium();
@@ -61,8 +71,20 @@ namespace SpaceGame.EditorTools
             Rug();
             FloorLamp();
             DeskLamp();
+            LavaLamp();
+            CrystalLamp();
             Globe();
+            Orrery();
+            ChristmasTree();
+            category = "Ornaments";
             ModelSaucer();
+            SmallModel("rocket", "Model rocket");
+            SmallModel("robot", "Toy robot");
+            SmallModel("helmet", "Space helmet");
+            SmallModel("meteorite", "Meteorite");
+            SmallModel("snowglobe", "Snow globe");
+            SmallModel("books", "Books");
+            SmallModel("teaset", "Tea set");
             category = "Walls";
             Picture();
             WallScreen();
@@ -70,6 +92,10 @@ namespace SpaceGame.EditorTools
             Switch();
             Clock();
             ToolBoard();
+            NeonSign();
+            FairyLights();
+            WallModel("hangingplant", "Hanging plant");
+            WallModel("wreath", "Wreath");
             return furniture.ToArray();
         }
 

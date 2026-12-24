@@ -53,7 +53,7 @@ namespace SpaceGame
         float timer, hopTimer;
         bool announced;
         Vector3 position, velocity; // in universe space
-        Vector3 spot;               // where it hovers, relative to the ship but not turning with it
+        Vector3 spot;               // where it hovers, relative to the ship but not turning with it, only with the planet
         Vector3 heading;
 
         public bool Visiting => state != State.Away;
@@ -77,6 +77,7 @@ namespace SpaceGame
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             timer -= dt;
+            TurnAlong();
 
             switch (state)
             {
@@ -118,6 +119,15 @@ namespace SpaceGame
             StayOutOfObstacles();
             ApplyPose(dt);
             Announce();
+        }
+
+        /// <summary>Close to a planet, it goes around with it, like the ship.</summary>
+        void TurnAlong()
+        {
+            Quaternion turn = space.Carry(ref position);
+            velocity = turn * velocity;
+            spot = turn * spot;
+            heading = turn * heading;
         }
 
         /// <summary>Which way is up for it: away from the ground, or like the axis of the planets.</summary>

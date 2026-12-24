@@ -18,7 +18,7 @@ namespace SpaceGame
         {
             /// <summary>Of the <see cref="SolarSystem"/>. The planets move on from where they were.</summary>
             public double time;
-            /// <summary>What the ship is close to, and where it is from there.</summary>
+            /// <summary>What the ship is close to, and where it is from there. Turns along with it.</summary>
             public string body = "";
             public Vector3d place;
             public Quaternion rotation = Quaternion.identity;
@@ -47,7 +47,7 @@ namespace SpaceGame
                 record.place = space.Locate(ship.Position, out CelestialBody body);
                 if (ship.gear.OnGround) record.place = ship.gear.Stand(out body);
                 record.body = body.name;
-                record.rotation = ship.Rotation;
+                record.rotation = Quaternion.Inverse(body.Attitude) * ship.Rotation;
                 record.landed = ship.gear.OnGround;
                 if (ship.docking.OnRails) record.station = ship.docking.Station.label;
             }
@@ -67,9 +67,9 @@ namespace SpaceGame
             CelestialBody body = Array.Find(space.bodies, other => other.name == record.body);
             if (body == null) space.Restore(record.time, space.home, space.start);
             else space.Restore(record.time, body, record.place);
-            ship.Restart(Vector3.zero, body == null ? Quaternion.identity : record.rotation.normalized, Vector3.zero);
+            ship.Restart(Vector3.zero, body == null ? Quaternion.identity : (body.Attitude * record.rotation).normalized, Vector3.zero);
             if (body == null) return;
-            if (record.landed) ship.gear.Restore(body, record.place, ship.Rotation);
+            if (record.landed) ship.gear.Restore(body, record.place, record.rotation.normalized);
             if (!string.IsNullOrEmpty(record.station)) ship.docking.Restore(record.station);
         }
     }
