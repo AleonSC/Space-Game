@@ -125,8 +125,10 @@ namespace SpaceGame.EditorTools
             dust.tesseract = space.Tesseract;
             dust.drone = ship.Drone;
 
-            Hud hud = HudBuilder.Build();
+            Hud hud = HudBuilder.Build(assets.blockColors);
             var game = new GameObject("Game", typeof(GameSession));
+            var session = game.GetComponent<GameSession>();
+            session.menu = MenuBuilder.Build(session);
             var mission = game.AddComponent<Mission>();
             mission.seat = ship.Seat;
             mission.hud = hud;

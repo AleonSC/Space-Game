@@ -13,7 +13,7 @@ namespace SpaceGame
         void WorkOnPart(PartData part)
         {
             ShowPart(part, null);
-            Prompt = $"{part.Type.name}\n[Click] move    [X] remove";
+            Prompt = $"#{part.Type.name}\n{Control.Place.Key()} move{RemoveKey}";
             if (GameInput.PlacePressed)
             {
                 movedPart = part;
@@ -30,7 +30,7 @@ namespace SpaceGame
         void WorkWithPart(Target target)
         {
             ShipPart type = held.part;
-            string keys = movedPart != null ? "    [X] remove    [Right click] put back" : "    [Right click] cancel";
+            string keys = movedPart != null ? RemoveKey + PutBackKey : CancelKey;
             if (movedPart != null && GameInput.RemovePressed)
             {
                 PartData gone = movedPart;
@@ -40,14 +40,14 @@ namespace SpaceGame
             }
             if (!target.any)
             {
-                Prompt = $"{type.name}\nGoes {type.use}{keys}";
+                Prompt = $"#{type.name}\nGoes {type.use}{keys}";
                 preview.Hide();
                 return;
             }
 
             PartData place = FindPlace(type, target.hit, out string problem);
             ShowPart(place, problem);
-            Prompt = $"{type.name}\n{problem ?? "[Click] place"}{keys}";
+            Prompt = $"#{type.name}\n{problem ?? $"{Control.Place.Key()} place"}{keys}";
             if (!GameInput.PlacePressed || problem != null) return;
             PartData old = movedPart;
             bool keep = old == null && type != ShipPart.Airlock;

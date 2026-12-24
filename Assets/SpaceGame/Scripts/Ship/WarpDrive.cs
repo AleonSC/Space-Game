@@ -132,7 +132,7 @@ namespace SpaceGame
             ship.AllStop();
             bool atPlanet = space.Altitude(ship.Position) < stopAltitude + 5000f;
             NavPoint target = mission.Target;
-            if (atPlanet) hud.ShowMessage($"{space.Nearest.Label}. Press G to land.", 6f);
+            if (atPlanet) hud.ShowMessage($"{space.Nearest.Label}. Press {Control.Land.Key()} to land.", 6f);
             else if (target != null && target.CenterDistance < target.warpStop + 1000f) hud.ShowMessage(target.label, 4f);
         }
 

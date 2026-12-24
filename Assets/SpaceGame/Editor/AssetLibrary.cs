@@ -24,7 +24,7 @@ namespace SpaceGame.EditorTools
         // Blocks, by colour. There is one material for all light blocks, which the game tints
         public readonly Material[] hullBlocks, floorBlocks;
         public readonly Material lightBlock;
-        public readonly Color[] blockLight;
+        public readonly Color[] blockColors, blockLight;
         // Furniture and its colours
         public readonly Material leaf, soil, water, lampGlow, growGlow, picture, hologram, ghost, blockedGhost;
         public readonly ItemColor[] itemColors;
@@ -114,7 +114,7 @@ namespace SpaceGame.EditorTools
             blockedGhost = Ghost("Preview Blocked", new Color(1.3f, 0.2f, 0.12f, 0.5f));
 
             // In the order of BlockColor
-            var blockColors = new[]
+            blockColors = new[]
             {
                 new Color(0.76f, 0.77f, 0.78f), new Color(0.56f, 0.58f, 0.61f), new Color(0.36f, 0.38f, 0.41f), new Color(0.18f, 0.195f, 0.22f),
                 new Color(0.055f, 0.06f, 0.07f), new Color(0.52f, 0.09f, 0.06f), new Color(0.80f, 0.31f, 0.06f), new Color(0.84f, 0.60f, 0.09f),

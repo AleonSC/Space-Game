@@ -6,15 +6,29 @@ namespace SpaceGame
     /// <summary>Marks a place in the world, or points to it from the edge of the screen.</summary>
     public class HudMarker : MonoBehaviour
     {
+        const float CloseSeconds = 0.35f;
+
+        [Tooltip("Closes in on something new.")]
+        public Image bracket;
         public RectTransform arrow;
         public Text label;
 
-        public void Hide() => gameObject.SetActive(false);
+        string marked;
+        float closing;
 
-        public void Show(Camera view, Vector3 place, string text)
+        public void Hide()
+        {
+            gameObject.SetActive(false);
+            marked = null;
+        }
+
+        /// <param name="distance">In metres. Less than 0 to leave it out.</param>
+        public void Show(Camera view, Vector3 place, string name, float distance = -1f)
         {
             gameObject.SetActive(true);
-            label.text = text;
+            if (marked != name) closing = 1f;
+            marked = name;
+            label.text = distance < 0f ? name : $"{name}\n<size=25><color=#ffffff>{Hud.FormatDistance(distance)}</color></size>";
 
             var marker = (RectTransform)transform;
             var canvas = (RectTransform)marker.parent;
@@ -33,6 +47,14 @@ namespace SpaceGame
                                       limit.y / Mathf.Max(Mathf.Abs(position.y), 0.001f));
                 arrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(position.y, position.x) * Mathf.Rad2Deg - 90f);
             }
+
+            closing = Mathf.Max(0f, closing - Time.deltaTime / CloseSeconds);
+            float open = closing * closing;
+            bracket.rectTransform.localScale = Vector3.one * (1f + open * 1.6f);
+            bracket.rectTransform.localRotation = Quaternion.Euler(0f, 0f, open * 90f);
+            Color color = bracket.color;
+            color.a = 1f - open;
+            bracket.color = color;
 
             arrow.gameObject.SetActive(!onScreen);
             marker.anchoredPosition = position;

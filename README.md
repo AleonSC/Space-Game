@@ -31,10 +31,14 @@ still landed or docked, or standing still in space. The files are in Unity's sav
 | `ship.json` | The ship you built | **Space Game > Delete Saved Ship** |
 | `stations.json` | What you did in the derelict stations, and the rewards | **Space Game > Delete Station Progress** |
 | `flight.json` | Where the ship is, damage to the hull, and the beacons you found | **Space Game > Delete Flight Progress** |
+| `keys.json` | The keys you changed | **Esc > Controls > Reset all** in the game |
 
 A ship from before the blocks is kept as `ship.rooms.json`, but the game can't use it any more.
 
 ## Controls
+
+**Esc > Controls** changes the keys: click a line, then press a key or a mouse button. If something else has that key, the two swap.
+The texts in the game show your keys; this page shows the standard ones.
 
 | On foot | | Flying | |
 |---|---|---|---|
@@ -46,11 +50,11 @@ A ship from before the blocks is kept as `ship.rooms.json`, but the game can't u
 | **Any time** | | R | Warp drive on / off |
 | B | Build | G | Dock, land, take off |
 | H | Help | X | All stop |
-| Esc | Pause | Right mouse | Look around |
+| Esc | Pause, menu | Right mouse | Look around |
 | | | V / T | Outside view / next target |
 | | | F | Leave the seat |
 
-A gamepad works too.
+A gamepad works too. Its buttons, the mouse movement and the wheel can't be changed.
 
 ### Planets and the warp drive
 
@@ -194,6 +198,8 @@ The music changes with where you are. To replace it, put mp3, ogg or wav files i
 - Tesseract: speed and light on **Universe > Tesseract** (its menu has **Enter Now** for testing while playing),
   the look on the **Tesseract** material.
 - Music: how loud it is and how fast it changes on the **Game** object (`Music`).
+- Screen overlay: `Editor/HudBuilder.cs` and `Scripts/UI/Hud.cs`. Pause menu: `Editor/MenuBuilder.cs`. Pictures: `Textures/UI`.
+- Standard keys: the list in `Scripts/Core/Controls.cs`.
 - New furniture: `Editor/ShipBuilder.Furniture.cs`.
 - Iris: what it says and how it moves is in `Scripts/Crew/CrewMember.cs`, how it finds its way through the ship in `Scripts/Build/ShipWalk.cs`.
   The model is `Models/Android.blend` in the top folder of the project. `android.py` next to it makes it, with its animations, and exports it to the game.
@@ -208,3 +214,5 @@ The music changes with where you are. To replace it, put mp3, ogg or wav files i
 
 The ship stays at the world origin and the universe moves around it, so walking inside is stable at any speed.
 Planets are real size when you are near them. Far away they are drawn smaller and closer, so they fit in the camera's range.
+
+The font is [Oxanium](https://github.com/sevmeyer/oxanium), under the license next to it in `Assets/SpaceGame/Fonts`.

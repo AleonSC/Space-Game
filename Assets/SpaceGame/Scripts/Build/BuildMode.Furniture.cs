@@ -27,9 +27,7 @@ namespace SpaceGame
             FittingData item = target.item;
             Fitting type = Kit.Find(item.item);
             ShowItem(type, item.position, item.turn, false, item);
-            Prompt = type.label + (type.mount == Mount.Wall
-                ? "\n[Click] move    [C] colour    [X] remove"
-                : "\n[Click] move    [R] turn    [C] colour    [X] remove");
+            Prompt = $"#{type.label}\n{Control.Place.Key()} move{(type.mount == Mount.Wall ? "" : TurnKey)}{ColourKey}{RemoveKey}";
 
             if (GameInput.PlacePressed)
             {
@@ -90,8 +88,7 @@ namespace SpaceGame
             if (GameInput.PaintPressed) itemColor = (itemColor + 1) % Kit.itemColors.Length;
 
             string name = $"{type.label}: {Kit.itemColors[itemColor].name}";
-            string keys = (type.mount == Mount.Wall ? "" : "    [R] turn") +
-                          (movedItem == null ? "    [C] colour    [Right click] cancel" : "    [C] colour    [X] remove    [Right click] put back");
+            string keys = (type.mount == Mount.Wall ? "" : TurnKey) + ColourKey + (movedItem == null ? CancelKey : RemoveKey + PutBackKey);
             if (movedItem != null && GameInput.RemovePressed)
             {
                 FittingData item = movedItem;
@@ -101,14 +98,14 @@ namespace SpaceGame
             }
             if (!target.any && target.item == null)
             {
-                Prompt = $"{name}\nGoes {(type.mount == Mount.Wall ? "on a wall" : "on the floor")}{keys}";
+                Prompt = $"#{name}\nGoes {(type.mount == Mount.Wall ? "on a wall" : "on the floor")}{keys}";
                 preview.Hide();
                 return;
             }
 
             bool fits = FindPlace(type, target, out Vector3 position);
             ShowItem(type, position, turn, !fits, movedItem);
-            Prompt = $"{name}\n{(fits ? "[Click] place" : type.mount == Mount.Wall && Side.Axis(target.hit.side) == 1 ? "Goes on a wall" : "Does not fit here")}{keys}";
+            Prompt = $"#{name}\n{(fits ? $"{Control.Place.Key()} place" : type.mount == Mount.Wall && Side.Axis(target.hit.side) == 1 ? "Goes on a wall" : "Does not fit here")}{keys}";
             if (GameInput.PlacePressed && fits) Place(type, position);
         }
 

@@ -120,7 +120,7 @@ namespace SpaceGame
             Remember(step);
             Show(step.blocks, plan.ListsToJson() != lists);
             Save();
-            return removed.Count > 0 ? $"Removed with it: {string.Join(", ", removed).ToLower()}. Undo with Z." : null;
+            return removed.Count > 0 ? $"Removed with it: {string.Join(", ", removed).ToLower()}. Undo with {Control.Undo.Key()}." : null;
         }
 
         /// <summary>Starts over with another ship. This can be undone too.</summary>

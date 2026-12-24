@@ -41,12 +41,12 @@ namespace SpaceGame
             Block block = Plan.grid[cell];
             if (block.Empty)
             {
-                Prompt = outside.Active ? "The cockpit\nBuild onto its back" : "Cockpit wall\nBuild here to make the ship larger";
+                Prompt = outside.Active ? "#The cockpit\nBuild onto its back" : "#Cockpit wall\nBuild here to make the ship larger";
                 preview.Hide();
                 return;
             }
             Select(cell, block);
-            Prompt = $"{Name(block)}\n[X] remove{(block.kind == BlockKind.Glass ? "" : "    [C] colour")}    [Middle click] take the same";
+            Prompt = $"#{Name(block)}\n{Control.Remove.Key()} remove{(block.kind == BlockKind.Glass ? "" : ColourKey)}    {Control.Pick.Key()} take the same";
             if (GameInput.PickPressed) Pick(block);
             else if (GameInput.PaintPressed && block.kind != BlockKind.Glass) Paint(cell, block);
             else TryRemove(target);
@@ -99,10 +99,11 @@ namespace SpaceGame
             if (kind == BlockKind.Slope && GameInput.TurnPressed && target.any) slopeTurn = (TurnFor(target) + 1) % Slope.All.Length;
 
             string name = Name(MakeBlock(target));
-            string keys = $"{(kind == BlockKind.Slope ? "    [R] turn" : "")}{(kind == BlockKind.Glass ? "" : "    [C] colour")}{(kind == BlockKind.Ladder ? "" : swap ? "    [F] add instead" : "    [F] swap instead")}    [X] remove";
+            string keys = (kind == BlockKind.Slope ? TurnKey : "") + (kind == BlockKind.Glass ? "" : ColourKey) +
+                          (kind == BlockKind.Ladder ? "" : $"    {Control.Swap.Key()} {(swap ? "add" : "swap")} instead") + RemoveKey;
             if (!target.any)
             {
-                Prompt = $"{name}\nLook at the ship{keys}";
+                Prompt = $"#{name}\nLook at the ship{keys}";
                 preview.Hide();
                 return;
             }
@@ -113,7 +114,7 @@ namespace SpaceGame
             area.Clear();
             area.Add((cell, block));
             preview.ShowBlocks(area, problem != null);
-            Prompt = $"{name}\n{problem ?? (swap ? "[Click] swap, hold for an area" : "[Click] build, hold for an area")}{keys}";
+            Prompt = $"#{name}\n{problem ?? $"{Control.Place.Key()} {(swap ? "swap" : "build")}, hold for an area"}{keys}";
             if (GameInput.PlacePressed && problem == null)
             {
                 // Along floors and roofs, and along a surface that is changed. From the end of a wall straight on.
@@ -176,16 +177,16 @@ namespace SpaceGame
         {
             Vector3Int cell = target.hit.cell;
             Block block = target.any ? Plan.grid[cell] : default;
-            string keys = "[C] next colour    [Right click] cancel";
+            string keys = $"{Control.Colour.Key()} next colour{CancelKey}";
             if (GameInput.PaintPressed) TakeInHand(tools[(chosen - held.paint) + (held.paint + 1) % Block.Colors]);
             if (block.Empty || block.kind == BlockKind.Glass)
             {
-                Prompt = $"Paint: {held.label.ToLower()}\n{(block.kind == BlockKind.Glass ? "Glass has no colour" : "Look at a block")}    {keys}";
+                Prompt = $"#Paint: {held.label.ToLower()}\n{(block.kind == BlockKind.Glass ? "Glass has no colour" : "Look at a block")}    {keys}";
                 preview.Hide();
                 return;
             }
             Select(cell, block);
-            Prompt = $"Paint: {held.label.ToLower()}\n[Click] paint this side, hold for an area    {keys}";
+            Prompt = $"#Paint: {held.label.ToLower()}\n{Control.Place.Key()} paint this side, hold for an area    {keys}";
             if (GameInput.PlacePressed) StartDrag(Drag.Paint, cell, target.hit.side, Side.Axis(target.hit.side));
             else TryRemove(target);
         }
@@ -235,7 +236,7 @@ namespace SpaceGame
             Vector3Int size = CellBox.Between(dragStart, dragEnd).size;
             int width = dragAxis == 0 ? size.z : size.x, height = dragAxis == 1 ? size.z : size.y;
             string what = drag == Drag.Build ? swap ? "Swap" : "Build" : drag.ToString();
-            Prompt = $"{what}: {width} x {height}\n[Release] done    [R] {(dragAxis == 1 ? "upright" : "flat or across")}    [Right click] cancel";
+            Prompt = $"#{what}: {width} x {height}\nRelease {(drag == Drag.Remove ? Control.Remove : Control.Place).Key()} when done    {Control.Turn.Key()} {(dragAxis == 1 ? "upright" : "flat or across")}{CancelKey}";
 
             if (drag == Drag.Remove ? GameInput.RemoveHeld : GameInput.PlaceHeld) return;
             var changes = new List<(Vector3Int cell, Block block)>(area);
@@ -287,7 +288,7 @@ namespace SpaceGame
             CellBox box = StandardRoom(target, out Vector3Int start, out int side);
             CollectRoom(box);
             preview.ShowBlocks(area, area.Count == 0);
-            Prompt = $"Room: {((BlockColor)colors[(int)BlockKind.Hull]).ToString().ToLower()}, {Describe(box)}\n[Click] build    [Hold] draw the floor plan    [C] colour    [Right click] cancel";
+            Prompt = $"#Room: {((BlockColor)colors[(int)BlockKind.Hull]).ToString().ToLower()}, {Describe(box)}\n{Control.Place.Key()} build, hold to draw the floor plan{ColourKey}{CancelKey}";
             if (GameInput.PlacePressed)
             {
                 StartDrag(Drag.Room, start, side, 1);
@@ -351,7 +352,7 @@ namespace SpaceGame
             bool large = box.size.x >= 3 && box.size.z >= 3;
             CollectRoom(box);
             preview.ShowBlocks(area, !large);
-            Prompt = $"Room: {Describe(box)}\n{(large ? "[Release] build" : "Drag to make it larger")}    [Mouse wheel] height    [Right click] cancel";
+            Prompt = $"#Room: {Describe(box)}\n{(large ? $"Release {Control.Place.Key()} to build" : "Drag to make it larger")}    [Wheel] height{CancelKey}";
             if (GameInput.PlaceHeld) return;
 
             var changes = new List<(Vector3Int cell, Block block)>(area);
