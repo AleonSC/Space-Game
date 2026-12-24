@@ -9,3 +9,5 @@
 *.wav binary
 *.ogg binary
 *.mp3 binary
+*.blend binary
+*.ttf binary

@@ -19,10 +19,12 @@ namespace SpaceGame.EditorTools
         // Space
         public readonly Material rock, globe, rings, beaconGlow, beaconBeam, warp, reactor, dust, sky, blackHole, tesseract;
         public readonly Material ufoHull, ufoRim, ufoDome, ufoGlow;
+        // The android
+        public readonly Material chrome, androidJoint, androidVisor, androidGlow;
         // Blocks, by colour. There is one material for all light blocks, which the game tints
         public readonly Material[] hullBlocks, floorBlocks;
         public readonly Material lightBlock;
-        public readonly Color[] blockLight;
+        public readonly Color[] blockColors, blockLight;
         // Furniture and its colours
         public readonly Material leaf, soil, water, lampGlow, growGlow, picture, hologram, ghost, blockedGhost;
         public readonly ItemColor[] itemColors;
@@ -72,6 +74,10 @@ namespace SpaceGame.EditorTools
             ufoRim = Lit("Ufo Rim", new Color(0.08f, 0.08f, 0.11f), 0.4f, 0.6f);
             ufoDome = Glow("Ufo Dome", new Color(0.45f, 0.2f, 0.9f), 0.7f);
             ufoGlow = Glow("Ufo Glow", new Color(0.7f, 0.3f, 1f), 6f);
+            chrome = Lit("Chrome", new Color(0.66f, 0.67f, 0.70f), 1f, 0.84f);
+            androidJoint = Lit("Android Joint", new Color(0.07f, 0.075f, 0.085f), 0.85f, 0.6f);
+            androidVisor = Lit("Android Visor", new Color(0.008f, 0.008f, 0.012f), 0f, 0.95f);
+            androidGlow = Glow("Android Glow", new Color(0.35f, 0.85f, 1f), 2.2f);
             dust = Additive("Dust", Color.white, 1f);
             sky = Custom("Sky", "SpaceGame/Starfield");
             blackHole = Custom("Black Hole", "SpaceGame/Black Hole");
@@ -111,7 +117,7 @@ namespace SpaceGame.EditorTools
             blockedGhost = Ghost("Preview Blocked", new Color(1.3f, 0.2f, 0.12f, 0.5f));
 
             // In the order of BlockColor
-            var blockColors = new[]
+            blockColors = new[]
             {
                 new Color(0.76f, 0.77f, 0.78f), new Color(0.56f, 0.58f, 0.61f), new Color(0.36f, 0.38f, 0.41f), new Color(0.18f, 0.195f, 0.22f),
                 new Color(0.055f, 0.06f, 0.07f), new Color(0.52f, 0.09f, 0.06f), new Color(0.80f, 0.31f, 0.06f), new Color(0.84f, 0.60f, 0.09f),

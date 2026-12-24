@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 
 namespace SpaceGame
@@ -13,8 +12,6 @@ namespace SpaceGame
     public partial class BuildMode : MonoBehaviour
     {
         const float InsideReach = 9f, OutsideReach = 45f;
-        const string Gap = "   ";
-        const int LineLength = 105; // letters that fit in the panel
 
         public PlayerController player;
         public ShipStructure structure;
@@ -47,11 +44,20 @@ namespace SpaceGame
         /// <summary>What can be done with what the player looks at.</summary>
         public string Prompt { get; private set; } = "";
         /// <summary>What there is to choose from.</summary>
-        public string Catalogue { get; private set; } = "";
+        public IReadOnlyList<BuildTool> Tools => tools;
+        public BuildTool Chosen => tools[chosen];
+        public bool InHand => held != null;
         /// <summary>What the ship can and can't do.</summary>
         public string Status { get; private set; } = "";
         /// <summary>Where the air gets out of the room that the player looks from, in ship space. Null if there is no hole.</summary>
         public Vector3? Leak { get; private set; }
+
+        // For the prompt
+        static string TurnKey => $"    {Control.Turn.Key()} turn";
+        static string ColourKey => $"    {Control.Colour.Key()} colour";
+        static string RemoveKey => $"    {Control.Remove.Key()} remove";
+        static string CancelKey => $"    {Control.Cancel.Key()} cancel";
+        static string PutBackKey => $"    {Control.Cancel.Key()} put back";
 
         ShipKit Kit => structure.kit;
         ShipPlan Plan => structure.Plan;
@@ -62,7 +68,7 @@ namespace SpaceGame
         {
             tools = BuildTool.All(Kit);
             preview = new BuildPreview(structure.transform, Kit);
-            if (structure.Outdated) hud.ShowMessage("Ships are built of blocks now, so you have a new one. Press B to change it.", 12f);
+            if (structure.Outdated) hud.ShowMessage($"Ships are built of blocks now, so you have a new one. Press {Control.Build.Key()} to change it.", 12f);
         }
 
         void Update()
@@ -95,7 +101,7 @@ namespace SpaceGame
             outside.Close();
             player.Busy = false;
             Leak = null;
-            if (active) hud.ShowMessage("Scroll to choose something. Tab to fly around the ship.", 6f);
+            if (active) hud.ShowMessage($"Scroll to choose something. {Control.BuildView.Key()} to fly around the ship.", 6f);
             else structure.RenderReflections();
         }
 
@@ -127,7 +133,7 @@ namespace SpaceGame
             bool bare = Plan.grid.Count == 0 && Plan.parts.Count == 0;
             string problem = structure.Replace(bare ? ShipPlan.Standard() : ShipPlan.Bare());
             sound.Play();
-            hud.ShowMessage(problem ?? (bare ? "The default ship. Undo with Z." : "Just the cockpit. Press N again for the default ship, or Z to undo."), 7f);
+            hud.ShowMessage(problem ?? (bare ? $"The default ship. Undo with {Control.Undo.Key()}." : $"Just the cockpit. Press {Control.NewShip.Key()} again for the default ship, or {Control.Undo.Key()} to undo."), 7f);
         }
 
         // ---------------------------------------------------------------- Looking
@@ -183,7 +189,6 @@ namespace SpaceGame
                 EmptyHand();
                 TakeInHand(tools[chosen]);
             }
-            Catalogue = Describe();
         }
 
         void TakeInHand(BuildTool tool)
@@ -204,49 +209,6 @@ namespace SpaceGame
             group = tools[index].group;
             while (index > 0 && tools[index - 1].group == group) index--;
             return index;
-        }
-
-        /// <summary>The groups on two lines, and under them what is in the current one.</summary>
-        string Describe()
-        {
-            var groups = new List<string>();
-            foreach (BuildTool tool in tools)
-                if (groups.Count == 0 || groups[groups.Count - 1] != tool.group) groups.Add(tool.group);
-            string current = tools[chosen].group;
-            var text = new StringBuilder("<size=17>");
-            for (int i = 0; i < groups.Count; i++)
-            {
-                if (i > 0) text.Append(i == (groups.Count + 1) / 2 ? "\n" : Gap);
-                Add(text, groups[i].ToUpper(), groups[i] == current);
-            }
-            text.Append("</size>\n");
-
-            // A long group is shown in parts that fit on the line
-            bool paint = tools[chosen].paint >= 0;
-            int length = 0, page = 1, shown = 1;
-            var line = new StringBuilder();
-            for (int i = tools.FindIndex(tool => tool.group == current); i < tools.Count && tools[i].group == current; i++)
-            {
-                string label = tools[i].label;
-                if (length > 0 && length + label.Length > (paint ? 2 : 1) * LineLength)
-                {
-                    page++;
-                    length = 0;
-                    if (i <= chosen) line.Clear();
-                }
-                if (i == chosen) shown = page;
-                if (i <= chosen || page == shown)
-                {
-                    if (line.Length > 0) line.Append(Gap);
-                    Add(line, label, held == tools[i]);
-                }
-                length += label.Length + Gap.Length;
-            }
-            text.Append(paint ? $"<size=17>{line}</size>" : line.ToString());
-            if (page > 1) text.Append($"{Gap}<size=17>{shown} / {page}</size>");
-            return text.ToString();
-
-            static void Add(StringBuilder text, string word, bool selected) => text.Append(selected ? $"<color=#ffb060>{word}</color>" : word);
         }
 
         void EmptyHand()
@@ -273,7 +235,7 @@ namespace SpaceGame
             if (!changed) return;
             knownChanges = structure.Changes;
             float power = Plan.Power;
-            Status = $"BLOCKS  {Plan.grid.Count}\n" + (Plan.Thrust <= 0f ? "The ship has no engine" : $"ENGINE POWER  {power * 100f:0}%{(power < 0.99f ? "\nMore engines make it faster" : "")}");
+            Status = $"#SHIP\nBLOCKS\t{Plan.grid.Count}\n" + (Plan.Thrust <= 0f ? "The ship has no engine" : $"ENGINE POWER\t{power * 100f:0}%{(power < 0.99f ? "\nMore engines make it faster" : "")}");
             if (Plan.LandingProblem != null) Status += "\n" + Plan.LandingProblem;
             if (Plan.Airlock == null) Status += "\nThe ship has no airlock";
         }

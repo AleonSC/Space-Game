@@ -81,7 +81,7 @@ namespace SpaceGame
         public bool EnginesOnline => EngineProblem == null;
         /// <summary>Why the ship can't move by itself, or null.</summary>
         public string EngineProblem =>
-            Engines == 0 ? "The ship has no engine. Press F to stand up, then B to build one." :
+            Engines == 0 ? $"The ship has no engine. Press {Control.Use.Key()} to stand up, then {Control.Build.Key()} to build one." :
             hull.Disabled ? "The engines are offline. Repair them at a repair console." : null;
         public int Engines { get; private set; }
         /// <summary>0 to 1. Less than 1 if there are too few engines for all the blocks.</summary>

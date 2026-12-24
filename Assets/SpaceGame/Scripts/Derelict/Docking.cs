@@ -106,7 +106,7 @@ namespace SpaceGame
         {
             Derelict station = InReach;
             string problem =
-                !airlock.isActiveAndEnabled ? "The ship has no airlock. Press F to stand up, then B to build it." :
+                !airlock.isActiveAndEnabled ? $"The ship has no airlock. Press {Control.Use.Key()} to stand up, then {Control.Build.Key()} to build it." :
                 !ship.EnginesOnline ? ship.EngineProblem :
                 TubeLength > tube.Longest ? "The boarding tube is too short. Move the airlock further out." : null;
             if (problem != null)

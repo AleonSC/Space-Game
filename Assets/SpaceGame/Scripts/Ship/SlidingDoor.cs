@@ -4,11 +4,13 @@ namespace SpaceGame
 {
     public enum DoorMode { Automatic, Open, Closed }
 
-    /// <summary>Two leaves that slide apart: when the player is near, or as the airlock says.</summary>
+    /// <summary>Two leaves that slide apart: when somebody is near, or as the airlock says.</summary>
     public class SlidingDoor : MonoBehaviour
     {
         public DoorMode mode = DoorMode.Automatic;
         public Transform player;
+        [Tooltip("Somebody else it opens for. Can be empty.")]
+        public Transform crew;
         public Transform leftLeaf, rightLeaf;
         public AudioSource sound;
         public float openDistance = 1.7f;
@@ -29,7 +31,7 @@ namespace SpaceGame
 
         void Update()
         {
-            bool wanted = mode == DoorMode.Automatic ? PlayerIsNear() : mode == DoorMode.Open;
+            bool wanted = mode == DoorMode.Automatic ? IsNear(player) || crew != null && IsNear(crew) : mode == DoorMode.Open;
             if (wanted != opening && sound != null) sound.Play();
             opening = wanted;
 
@@ -39,9 +41,9 @@ namespace SpaceGame
             rightLeaf.localPosition = rightClosed + Vector3.right * slide;
         }
 
-        bool PlayerIsNear()
+        bool IsNear(Transform person)
         {
-            Vector3 offset = player.position - transform.position;
+            Vector3 offset = person.position - transform.position;
             if (offset.y < -0.5f || offset.y > 1f) return false; // outside, above or below the ship
             offset.y = 0f;
             // The extra distance when open stops the door chattering at the threshold.

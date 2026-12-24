@@ -135,7 +135,7 @@ namespace SpaceGame
         {
             string problem =
                 ship.tesseract.Inside || ship.Caught ? "There is no ground here." :
-                !Installed ? "The ship has no landing legs. Press F to stand up, then B to build some." :
+                !Installed ? $"The ship has no landing legs. Press {Control.Use.Key()} to stand up, then {Control.Build.Key()} to build some." :
                 this.problem != null ? this.problem + "." :
                 !ship.EnginesOnline ? ship.EngineProblem :
                 space.Altitude(ship.Position) > highest ? $"Too high to land. Get closer than {Hud.FormatDistance(highest)} to a planet." : null;

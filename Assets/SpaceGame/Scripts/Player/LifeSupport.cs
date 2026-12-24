@@ -27,7 +27,7 @@ namespace SpaceGame
             if (noAir && !spacewalk.NoAir && !explained)
             {
                 explained = true;
-                hud.ShowMessage("There is no air here: the hull has a hole. Press B to find it.", 6f);
+                hud.ShowMessage($"There is no air here: the hull has a hole. Press {Control.Build.Key()} to find it.", 6f);
             }
             if (!noAir) explained = false;
             spacewalk.NoAir = noAir;
