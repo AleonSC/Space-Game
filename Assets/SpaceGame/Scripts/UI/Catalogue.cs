@@ -25,13 +25,15 @@ namespace SpaceGame
         Text pageNumber;
         BuildTool shown;
         bool shownInHand;
+        int shownNeon;
         int version = -1;
 
         public void Show(IReadOnlyList<BuildTool> tools, BuildTool chosen, bool inHand)
         {
-            if (chosen == shown && inHand == shownInHand && version == Controls.Version) return;
+            if (chosen == shown && inHand == shownInHand && chosen.neon == shownNeon && version == Controls.Version) return;
             shown = chosen;
             shownInHand = inHand;
+            shownNeon = chosen.neon;
             version = Controls.Version;
 
             groups.Clear();
@@ -115,10 +117,10 @@ namespace SpaceGame
             back.color = selected ? Hud.Accent : chip.color;
             var label = back.GetComponentInChildren<Text>(true);
             Image swatch = back.transform.Find("Swatch").GetComponent<Image>();
-            bool isPaint = tool.paint >= 0, named = !isPaint || selected;
+            bool isPaint = tool.paint >= 0 || tool.neon >= 0, named = !isPaint || selected;
 
             swatch.gameObject.SetActive(isPaint);
-            if (isPaint) swatch.color = paint[tool.paint];
+            if (isPaint) swatch.color = tool.neon >= 0 ? NeonColor.ToColor(tool.neon) : paint[tool.paint];
             label.gameObject.SetActive(named);
             label.text = tool.label;
             label.color = selected ? Color.white : tab.color;

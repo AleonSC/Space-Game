@@ -14,6 +14,8 @@ namespace SpaceGame
         [Tooltip("Degrees. At 0 its back is to the rear of the ship.")]
         public float turn;
         public int color;
+        [Tooltip("Placed with clipping on, where it would not fit or have nothing to stand on. It stays where it is.")]
+        public bool free;
 
         public FittingData Copy() => (FittingData)MemberwiseClone();
     }
@@ -25,13 +27,15 @@ namespace SpaceGame
     public enum BlockColor { White, Silver, Grey, Graphite, Black, Red, Orange, Yellow, Sand, Brown, Green, Moss, Teal, Blue, Midnight, Purple }
 
     /// <summary>
-    /// What the ship is built of: blocks, ready-made parts and furniture. This is what gets saved.
+    /// What the ship is built of: blocks, ready-made parts, furniture and neon strips. This is what gets saved.
     /// The cockpit is always there, and everything else is built around it.
     /// </summary>
     public sealed class ShipPlan
     {
         /// <summary>The back wall of the cockpit (m).</summary>
         public const float CockpitRear = 2f;
+        /// <summary>Of the frame around the door in that wall (m), from its middle and from the floor.</summary>
+        public const float CockpitDoorWidth = 0.7f, CockpitDoorHeight = 2.35f;
         /// <summary>From one deck to the next, in cells. The ceiling of a deck is the floor of the next one.</summary>
         public const int DeckHeight = 6;
         /// <summary>One engine moves this many blocks at full speed.</summary>
@@ -47,6 +51,7 @@ namespace SpaceGame
         public readonly BlockGrid grid;
         public readonly List<PartData> parts = new List<PartData>();
         public readonly List<FittingData> fittings = new List<FittingData>();
+        public readonly List<StripData> strips = new List<StripData>();
         readonly Dictionary<Vector3Int, CellUse> uses = new Dictionary<Vector3Int, CellUse>();
 
         ShipPlan(BlockGrid grid)
@@ -89,6 +94,9 @@ namespace SpaceGame
 
         public PartData Airlock => parts.Find(part => part.Type == ShipPart.Airlock);
 
+        /// <summary>The way out of the airlock, which has to stay free at all times.</summary>
+        public bool IsHatchWay(Vector3Int cell) => Airlock is PartData airlock && airlock.Type.KeepFree(airlock).Contains(cell);
+
         /// <summary>Nobody can walk through it. The passage of a door does not count.</summary>
         public bool IsSolid(Vector3Int cell)
         {
@@ -112,13 +120,21 @@ namespace SpaceGame
             }
         }
 
+        /// <summary>In the wall at the back of the cockpit, beside or over the door.</summary>
+        public bool IsCockpitBack(Vector3 point)
+        {
+            Vector3Int cell = BlockGrid.CellAt(point);
+            return cell.z == Cockpit[0].min.z && UseOf(cell) == CellUse.Cockpit && (Mathf.Abs(point.x) > CockpitDoorWidth || point.y > CockpitDoorHeight);
+        }
+
         /// <summary>The way out of the cockpit. The back wall of the cockpit is there already.</summary>
         public static bool IsInFrontOfCockpit(Vector3Int cell) => cell.z == 3 && cell.x >= -4 && cell.x <= 3 && cell.y >= 0 && cell.y <= 4;
 
         // ---------------------------------------------------------------- Parts
 
         /// <summary>Why a part can't go here, or null.</summary>
-        public string Problem(PartData data)
+        /// <param name="clipping">It can go through blocks and other parts, and into the space that they need. Not through doors, or in front of the hatch.</param>
+        public string Problem(PartData data, bool clipping = false)
         {
             ShipPart type = data.Type;
             CellBox box = data.Box, free = type.KeepFree(data);
@@ -127,13 +143,15 @@ namespace SpaceGame
                 if (!BlockGrid.Limits.Contains(cell)) return "The ship can't get any larger here";
                 PartData there = PartAt(cell);
                 // Building an airlock moves the one that is there.
-                if (there != null && !(type == ShipPart.Airlock && there.Type == type)) return $"There is already {Article(there.Type.name)} here";
+                bool through = clipping && !type.cuts && (there == null || !there.Type.cuts);
+                if (there != null && !through && !(type == ShipPart.Airlock && there.Type == type)) return $"There is already {Article(there.Type.name)} here";
                 CellUse use = UseOf(cell);
                 if (use == CellUse.Cockpit) return "The cockpit is in the way";
-                if (use == CellUse.KeepFree && there == null && !IsOwnSpace(cell, type)) return "This space has to stay free";
-                if (!type.cuts && !grid[cell].Empty) return "There is no space here";
+                if (use == CellUse.KeepFree && there == null && !IsOwnSpace(cell, type) && (!clipping || type != ShipPart.Airlock && IsHatchWay(cell))) return "This space has to stay free";
+                if (!type.cuts && !through && !grid[cell].Empty) return "There is no space here";
             }
             if (!IsAttached(data)) return type == ShipPart.Leg ? "Goes under the ship" : type.cuts ? "Goes into a wall" : "Goes onto the hull";
+            if (clipping && type != ShipPart.Airlock) return null;
 
             foreach (Vector3Int cell in free.Cells)
                 if (!grid[cell].Empty || UseOf(cell) == CellUse.Cockpit || UseOf(cell) == CellUse.Part && !(type == ShipPart.Airlock && PartAt(cell).Type == type))
@@ -147,12 +165,15 @@ namespace SpaceGame
         {
             CellBox box = data.Box;
             foreach (Vector3Int cell in box.Cells)
+            {
+                if (!data.Type.cuts && grid[cell].Solid) return true; // goes through it
                 for (int side = 0; side < 6; side++)
                 {
                     if (data.Type == ShipPart.Leg && side != Side.Up || data.Type == ShipPart.Tether && side != Side.Opposite(data.turn)) continue;
                     Vector3Int next = cell + Side.Out[side];
                     if (!box.Contains(next) && (grid[next].Closes(Side.Opposite(side)) || UseOf(next) == CellUse.Cockpit)) return true;
                 }
+            }
             return false;
         }
 
@@ -183,7 +204,12 @@ namespace SpaceGame
         /// <summary>Check with <see cref="Problem"/> first.</summary>
         public void Add(PartData data)
         {
-            if (data.Type == ShipPart.Airlock && Airlock != null) Remove(Airlock);
+            if (data.Type == ShipPart.Airlock && Airlock != null)
+            {
+                Remove(Airlock);
+                // The wall that this closed can be in front of the new hatch
+                foreach (Vector3Int cell in data.Type.KeepFree(data).Cells) grid[cell] = default;
+            }
             if (data.Type.cuts)
                 foreach (Vector3Int cell in data.Box.Cells) grid[cell] = default;
             parts.Add(data);
@@ -396,12 +422,13 @@ namespace SpaceGame
             public string blocks;
             public List<PartData> parts;
             public List<FittingData> fittings;
+            public List<StripData> strips;
         }
 
-        public string ToJson() => JsonUtility.ToJson(new Record { version = CurrentVersion, blocks = grid.Pack(), parts = parts, fittings = fittings });
+        public string ToJson() => JsonUtility.ToJson(new Record { version = CurrentVersion, blocks = grid.Pack(), parts = parts, fittings = fittings, strips = strips });
 
         /// <summary>Everything except the blocks, for undo.</summary>
-        public string ListsToJson() => JsonUtility.ToJson(new Record { parts = parts, fittings = fittings });
+        public string ListsToJson() => JsonUtility.ToJson(new Record { parts = parts, fittings = fittings, strips = strips });
 
         public void ListsFromJson(string json) => Take(JsonUtility.FromJson<Record>(json));
 
@@ -411,6 +438,8 @@ namespace SpaceGame
             parts.AddRange(record.parts);
             fittings.Clear();
             fittings.AddRange(record.fittings);
+            strips.Clear();
+            strips.AddRange(record.strips);
             PartsChanged();
         }
 
@@ -434,13 +463,16 @@ namespace SpaceGame
 
             record.parts ??= new List<PartData>();
             record.fittings ??= new List<FittingData>();
+            record.strips ??= new List<StripData>(); // from before there was neon
             record.parts.RemoveAll(part => part.Type == null || part.turn < 0 || part.turn >= part.Type.Turns);
             record.fittings.RemoveAll(item => kit.Find(item.item) == null);
             foreach (FittingData item in record.fittings) item.color = Mathf.Clamp(item.color, 0, kit.itemColors.Length - 1);
             var plan = new ShipPlan(grid);
             plan.fittings.AddRange(record.fittings);
+            Bounds limits = BlockGrid.Limits.Bounds;
+            plan.strips.AddRange(record.strips.FindAll(strip => strip.side >= 0 && strip.side < 6 && strip.Length > 0.01f && limits.Contains(strip.from) && limits.Contains(strip.to)));
             foreach (PartData part in record.parts)
-                if (plan.Problem(part) == null) plan.Add(part);
+                if (plan.Problem(part, true) == null) plan.Add(part);
             return plan;
         }
     }

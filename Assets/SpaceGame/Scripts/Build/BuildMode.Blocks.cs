@@ -6,7 +6,7 @@ namespace SpaceGame
     /// <summary>Blocks, whole rooms of them, and paint. A click is for one block, holding and dragging is for an area.</summary>
     public partial class BuildMode
     {
-        enum Drag { None, Build, Remove, Paint, Room }
+        enum Drag { None, Build, Remove, Paint, Room, Neon }
 
         const float ClickSeconds = 0.16f;  // a drag takes longer
         const int LongestDrag = 40;        // cells
@@ -68,7 +68,7 @@ namespace SpaceGame
         void Paint(Vector3Int cell, Block block)
         {
             int next = (block.Color(Side.Up) + 1) % Block.Colors;
-            Tell(structure.Change(plan => plan.grid[cell] = new Block(block.kind, next, block.turn)));
+            Change(plan => plan.grid[cell] = new Block(block.kind, next, block.turn));
         }
 
         void Pick(Block block)
@@ -109,12 +109,13 @@ namespace SpaceGame
             }
 
             Block block = MakeBlock(target);
-            Vector3Int cell = swap ? target.hit.cell : target.hit.before;
+            Vector3Int cell = swap || Clipping && Plan.grid[target.hit.cell].Empty && Plan.PartAt(target.hit.cell) != null ? target.hit.cell : target.hit.before;
             string problem = Problem(cell, block);
+            bool clips = problem != null && !Clipping && Clips(cell, block);
             area.Clear();
             area.Add((cell, block));
             preview.ShowBlocks(area, problem != null);
-            Prompt = $"#{name}\n{problem ?? $"{Control.Place.Key()} {(swap ? "swap" : "build")}, hold for an area"}{keys}";
+            Prompt = $"#{name}\n{problem ?? $"{Control.Place.Key()} {(swap ? "swap" : "build")}, hold for an area"}{(clips ? ClipKey : "")}{keys}";
             if (GameInput.PlacePressed && problem == null)
             {
                 // Along floors and roofs, and along a surface that is changed. From the end of a wall straight on.
@@ -162,13 +163,22 @@ namespace SpaceGame
             switch (Plan.UseOf(cell))
             {
                 case CellUse.Cockpit: return "There is no space here";
-                case CellUse.Part: return "There is no space here";
-                case CellUse.KeepFree: return "This space has to stay free";
+                case CellUse.Part when !Clipping || Plan.PartAt(cell).Type.cuts: return "There is no space here";
+                case CellUse.KeepFree when !Clipping || Plan.IsHatchWay(cell): return "This space has to stay free";
             }
             if (!there.Empty) return "There is a block here already";
             if (block.kind == BlockKind.Ladder) return Plan.grid[cell + Side.Out[block.turn]].Closes(Side.Opposite(block.turn)) ? null : "Goes on a wall";
-            if (Space.IsFurnished(cell)) return "There is furniture in the way";
+            if (!Clipping && Space.IsFurnished(cell)) return "There is furniture in the way";
             return ShipSpace.IsOn(cell, structure.PlayerFeet) ? "You are standing here" : null;
+        }
+
+        /// <summary>It would be possible with clipping on.</summary>
+        bool Clips(Vector3Int cell, Block block)
+        {
+            Clipping = true;
+            bool possible = Problem(cell, block) == null;
+            Clipping = false;
+            return possible;
         }
 
         // ---------------------------------------------------------------- Paint
@@ -229,6 +239,11 @@ namespace SpaceGame
                 DragRoom(target);
                 return;
             }
+            if (drag == Drag.Neon)
+            {
+                DrawNeon(target);
+                return;
+            }
             if (GameInput.TurnPressed) dragAxis = (dragAxis + 1) % 3;
             if (dragTime > ClickSeconds) dragEnd = PointOnPlane(target, dragEnd);
             CollectArea();
@@ -244,11 +259,11 @@ namespace SpaceGame
             int side = dragSide, color = held != null ? held.paint : 0;
             StopDragging();
             preview.Hide();
-            Tell(structure.Change(plan =>
+            Change(plan =>
             {
                 foreach (var (cell, block) in changes)
                     plan.grid[cell] = remove ? default : paint ? Painted(block, side, color) : block;
-            }));
+            });
         }
 
         /// <summary>The cell the player points at, in the same layer as where the drag began.</summary>
@@ -359,10 +374,10 @@ namespace SpaceGame
             StopDragging();
             preview.Hide();
             if (!large) return;
-            Tell(structure.Change(plan =>
+            Change(plan =>
             {
                 foreach (var (cell, block) in changes) plan.grid[cell] = block;
-            }));
+            });
         }
 
         CellBox DrawnRoom(Target target)

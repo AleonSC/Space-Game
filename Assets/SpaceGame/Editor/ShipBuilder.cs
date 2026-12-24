@@ -90,6 +90,7 @@ namespace SpaceGame.EditorTools
 
             Structure.kit = BuildKit();
             Structure.blocks = BuildBlocks();
+            Structure.neon = BuildNeon();
             Structure.parts = Child(ship, "Parts");
             Structure.lamps = Child(ship, "Lamps");
             Structure.furniture = Child(ship, "Furniture");
@@ -172,6 +173,14 @@ namespace SpaceGame.EditorTools
             var view = Child(ship, "Blocks").gameObject.AddComponent<BlockView>();
             view.kit = Structure.kit;
             view.lamp = PointLight(Structure.kit.transform, "Lamp", Vector3.zero, Color.white, 1.3f, 7f);
+            return view;
+        }
+
+        NeonView BuildNeon()
+        {
+            var view = Child(ship, "Neon").gameObject.AddComponent<NeonView>();
+            view.material = assets.neon;
+            view.lamp = PointLight(Structure.kit.transform, "Neon Light", Vector3.zero, Color.white, 0.55f, 3.5f);
             return view;
         }
 

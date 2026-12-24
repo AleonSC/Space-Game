@@ -22,12 +22,13 @@ namespace SpaceGame
             /// <summary>Null if it was a whole other ship.</summary>
             public List<(Vector3Int cell, Block before)> blocks;
             public ShipPlan plan;
-            /// <summary>The parts and the furniture.</summary>
+            /// <summary>The parts, the furniture and the neon.</summary>
             public string lists;
         }
 
         public ShipKit kit;
         public BlockView blocks;
+        public NeonView neon;
         [Tooltip("The parts, the lamps and the furniture.")]
         public Transform parts, lamps, furniture;
         [Tooltip("At the back of the cockpit. Stays closed if there is no floor behind it.")]
@@ -58,6 +59,7 @@ namespace SpaceGame
 
         public ShipPlan Plan => plan;
         public ShipSpace Space { get; private set; }
+        public StripSpace Strips { get; private set; }
         public ShipAir Air { get; private set; }
         /// <summary>Goes up with every change.</summary>
         public int Changes { get; private set; }
@@ -89,23 +91,31 @@ namespace SpaceGame
         {
             this.plan = plan;
             Space = new ShipSpace(plan, kit);
+            Strips = new StripSpace(plan);
+            Tidy(false); // furniture may have changed size since it was saved
+        }
+
+        /// <summary>Removes what has no hold any more. Returns the names.</summary>
+        List<string> Tidy(bool clipping)
+        {
             var removed = new List<string>();
             plan.Tidy(removed);
-            Space.Tidy(removed); // furniture may have changed size since it was saved
+            Space.Tidy(clipping, removed);
+            Strips.Tidy(clipping, removed);
+            return removed;
         }
 
         // ---------------------------------------------------------------- Changing
 
-        /// <summary>Changes blocks, parts or furniture. Can be undone. Returns what the player should know, or null.</summary>
-        public string Change(Action<ShipPlan> change)
+        /// <summary>Changes blocks, parts, furniture or neon. Can be undone. Returns what the player should know, or null.</summary>
+        /// <param name="clipping">Furniture and neon that don't fit any more stay, as long as they touch something.</param>
+        public string Change(Action<ShipPlan> change, bool clipping = false)
         {
             if (flight.docking.Active) return "The ship is docked. Leave the station to change it.";
             string lists = plan.ListsToJson();
             plan.grid.Record();
             change(plan);
-            var removed = new List<string>();
-            plan.Tidy(removed);
-            Space.Tidy(removed);
+            List<string> removed = Tidy(clipping);
             var step = new Step { blocks = plan.grid.StopRecording(), lists = lists };
             if (step.blocks.Count == 0 && plan.ListsToJson() == lists) return null;
 
@@ -215,6 +225,7 @@ namespace SpaceGame
             Changes++;
             Air = new ShipAir(plan);
             blocks.PlaceLamps(Air, lamps);
+            neon.Show(plan);
             cockpitDoor.mode = plan.CockpitDoor ? DoorMode.Automatic : DoorMode.Closed;
             if (lists)
             {

@@ -13,7 +13,7 @@ namespace SpaceGame
     {
         WalkForward, WalkBack, WalkLeft, WalkRight, Sprint, Jump, Use, Reel, Build, Help,
         ThrottleUp, ThrottleDown, StrafeLeft, StrafeRight, Up, Down, RollLeft, RollRight, Boost, Warp, Land, Stop, LookAround, View, NextTarget,
-        Place, Remove, Turn, Colour, Undo, Swap, Pick, Cancel, BuildView, NewShip, NextItem, PreviousItem, NextGroup, PreviousGroup
+        Place, Remove, Turn, Colour, Undo, Swap, Pick, Clip, Cancel, BuildView, NewShip, NextItem, PreviousItem, NextGroup, PreviousGroup
     }
 
     /// <summary>Which key does what. The player can change that in the pause menu, and it is kept in keys.json.</summary>
@@ -104,6 +104,7 @@ namespace SpaceGame
             new Entry(Control.Undo, Building, "Undo", "z", When.Build | When.BuildOutside),
             new Entry(Control.Swap, Building, "Swap blocks", "f", When.Build | When.BuildOutside),
             new Entry(Control.Pick, Building, "Take the same block", Mice + "middleButton", When.Build | When.BuildOutside),
+            new Entry(Control.Clip, Building, "Clipping on, off", "v", When.Build | When.BuildOutside),
             new Entry(Control.Cancel, Building, "Cancel, empty hands", Mice + "rightButton", When.Build | When.BuildOutside),
             new Entry(Control.BuildView, Building, "Fly around the ship", "tab", When.Build | When.BuildOutside),
             new Entry(Control.NewShip, Building, "New ship", "n", When.Build | When.BuildOutside),
