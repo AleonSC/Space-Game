@@ -4,9 +4,9 @@ using UnityEngine;
 namespace SpaceGame
 {
     /// <summary>
-    /// Moves the planets around the sun, and the sun around the black hole. The ship flies in "universe space":
-    /// the space around the ship, which moves along with the closest planet. So a ship that stands still next to a
-    /// planet stays next to it, although both race around the sun.
+    /// Moves the planets around the sun and turns them, and moves the sun around the black hole. The ship flies in
+    /// "universe space": the space around the ship, which moves along with the closest planet. So a ship that stands
+    /// still next to a planet stays next to it, although both race around the sun.
     /// Lives on the Universe object.
     /// </summary>
     [DefaultExecutionOrder(-60)] // wakes up before the ship
@@ -47,6 +47,7 @@ namespace SpaceGame
 
         CelestialBody anchor; // universe space moves along with it
         Vector3d offset;      // the origin of universe space, from the anchor
+        double carried;       // how far everything around the ship turned with the nearest planet in this frame (radians)
         Color sunColor, spaceAmbient;
         float sunIntensity;
 
@@ -77,11 +78,14 @@ namespace SpaceGame
             Reanchor(Vector3.zero);
         }
 
-        /// <summary>Where a place in universe space is from something close to it. Goes with <see cref="Restore"/>.</summary>
+        /// <summary>
+        /// Where a place in universe space is from something close to it, and turning along with that.
+        /// Goes with <see cref="Restore"/>.
+        /// </summary>
         public Vector3d Locate(Vector3 position, out CelestialBody from)
         {
             from = anchor;
-            return offset + position;
+            return anchor.ToGround(offset + position);
         }
 
         /// <summary>Goes to another moment, and starts universe space at a place close to a body.</summary>
@@ -90,7 +94,7 @@ namespace SpaceGame
             Time = time;
             foreach (CelestialBody body in bodies) body.MoveTo(Time);
             anchor = from;
-            offset = place;
+            offset = from.ToSpace(place);
             Reanchor(Vector3.zero);
             Place(Vector3.zero);
         }
@@ -101,14 +105,28 @@ namespace SpaceGame
             Time += dt;
             foreach (CelestialBody body in bodies) body.MoveTo(Time);
 
-            Vector3d carried = default;
+            Vector3d moved = default;
             foreach (CelestialBody body in bodies)
             {
                 double hold = body.Hold(body.FromShip.magnitude);
-                if (hold > 0.0) carried = hold >= 1.0 ? body.Moved : carried + (body.Moved - carried) * hold;
+                if (hold > 0.0) moved = hold >= 1.0 ? body.Moved : moved + (body.Moved - moved) * hold;
             }
-            offset += carried - anchor.Moved;
+            offset += moved - anchor.Moved;
+            carried = Nearest.Body.Turned * Nearest.Body.TurnHold(Nearest.Body.FromShip.magnitude);
             Reanchor(position);
+        }
+
+        /// <summary>
+        /// Universe space does not turn. So once in every frame, the ship and what flies around it have to be taken
+        /// along with the ground of the planet below.
+        /// </summary>
+        /// <returns>How it turned. Directions have to turn as well.</returns>
+        public Quaternion Carry(ref Vector3 position)
+        {
+            if (carried == 0.0) return Quaternion.identity;
+            CelestialBody body = Nearest.Body;
+            position = (Vector3)(body.Center + Vector3d.Turn(position - body.Center, ((Vector3d)body.pole).normalized, carried));
+            return Quaternion.AngleAxis((float)(carried * 180.0 / Math.PI), body.pole);
         }
 
         /// <summary>Measures from the closest body, because small numbers are exact.</summary>
@@ -155,14 +173,14 @@ namespace SpaceGame
             return DrawnAsIs * (1.0 + 0.1 * Math.Log(edge / DrawnAsIs)) / edge;
         }
 
-        /// <summary>From the centre of the nearest planet to a place in universe space.</summary>
-        public Vector3d FromPlanet(Vector3 position) => (Vector3d)position - Nearest.Body.Center;
+        /// <summary>Where a place in universe space is on the nearest planet: from its centre, and turning along with it.</summary>
+        public Vector3d FromPlanet(Vector3 position) => Nearest.Body.ToGround(position - Nearest.Body.Center);
 
         /// <summary>Metres above the ground, or the sea, of the nearest planet.</summary>
         public float Altitude(Vector3 position) => (float)Nearest.Altitude(FromPlanet(position));
 
         /// <summary>Away from the nearest planet, in universe space.</summary>
-        public Vector3 Up(Vector3 position) => (Vector3)FromPlanet(position).normalized;
+        public Vector3 Up(Vector3 position) => (Vector3)(position - Nearest.Body.Center).normalized;
 
         /// <summary>Straight away from the ground of the nearest planet, in universe space.</summary>
         public Vector3 GroundNormal(Vector3 position)

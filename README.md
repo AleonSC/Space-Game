@@ -53,12 +53,14 @@ A gamepad works too.
 
 ### Planets and the warp drive
 
-| | Distance from the sun | One orbit | |
-|---|---|---|---|
-| Cinder | 8,000 km | 40 min | Grey, craters, no air |
-| Thalassa | 16,000 km | 60 min | Seas, clouds, snow. You start next to it. |
-| Goliath | 35,000 km | 120 min | Desert, with rings |
-| The sun | 400,000 km from the black hole | 6 hours | |
+| | Distance from the sun | One orbit | Turns once in | |
+|---|---|---|---|---|
+| Cinder | 8,000 km | 40 min | 20 min | Grey, craters, no air |
+| Thalassa | 16,000 km | 60 min | 24 min | Seas, clouds, snow. You start next to it. |
+| Goliath | 35,000 km | 120 min | 30 min | Desert, with rings |
+| The sun | 400,000 km from the black hole | 6 hours | | |
+
+From one sunrise to the next takes 40 minutes on each planet. Close to the ground the ship turns along with the planet.
 
 1. Press **T** until the marker is on the place to go to, then **R**. The ship turns to it, gets faster and faster
    (up to 20,000 km/s) and stops there by itself, after 10 to 50 seconds. Press **R** or **X** to stop earlier.
@@ -181,7 +183,7 @@ The music changes with where you are. To replace it, put mp3, ogg or wav files i
 - `Scripts/`: gameplay. Flight feel is tuned on the **Ship** object in the inspector (`ShipFlight`),
   suit limits on the **Player** object (`Spacewalk`, `Tether`),
   how often the visitor comes on **Universe > UFO** (`Ufo`; its menu has **Visit Now** for testing).
-- Planets: orbits and sizes on the objects under **Universe** (`CelestialBody`), warp speed on **Ship** (`WarpDrive`),
+- Planets: orbits, sizes and how fast they turn (**Turn Minutes**) on the objects under **Universe** (`CelestialBody`), warp speed on **Ship** (`WarpDrive`),
   landing on **Ship** (`LandingGear`). Mountains, seas and colours are in `Scripts/Planets/PlanetShape.cs`;
   run **Space Game > Redraw Planet Maps** after changing them.
 - Derelict stations: rooms, contents and logs are in `Editor/DerelictBuilder.Stations.cs`. Docking is on **Ship** (`Docking`).

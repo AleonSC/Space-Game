@@ -6,6 +6,7 @@ Shader "SpaceGame/Atmosphere"
     {
         [HDR] _SunColor("Sun Color, same as the sky", Color) = (14, 12.5, 10.5, 1)
         [HideInInspector] _Planet("Planet", Vector) = (0, 0, 0, 1)
+        [HideInInspector] _Turn("Turn", Vector) = (0, 0, 0, 1)
         [HideInInspector] _AirDepth("Air Depth", Vector) = (0, 0, 0, 0)
         [HideInInspector] _AirHeight("Air Height", Float) = 0.02
         [HideInInspector] _Clouds("Clouds", Float) = 0
@@ -32,6 +33,7 @@ Shader "SpaceGame/Atmosphere"
             CBUFFER_START(UnityPerMaterial)
                 float4 _SunColor;
                 float4 _Planet;
+                float4 _Turn;
                 float4 _AirDepth;
                 float _AirHeight;
                 float _Clouds;
