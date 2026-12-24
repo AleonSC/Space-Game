@@ -107,6 +107,20 @@ namespace SpaceGame
             }
         }
 
+        /// <summary>A flat bar along a strip, without the side that is against the block.</summary>
+        public void AddStrip(Material material, StripData strip, float halfWidth, float thickness)
+        {
+            Vector3 outward = Side.Out[strip.side], along = (strip.to - strip.from).normalized, across = Vector3.Cross(outward, along);
+            Vector3 middle = (strip.from + strip.to) * 0.5f, length = along * (strip.Length * 0.5f + halfWidth), width = across * halfWidth, height = outward * thickness;
+            AddShape(material, outward, along, across, middle + height - length - width, middle + height + length - width, middle + height + length + width, middle + height - length + width);
+            foreach (float way in new[] { -1f, 1f })
+            {
+                Vector3 end = middle + length * way, edge = middle + width * way;
+                AddShape(material, along * way, across, outward, end - width, end + width, end + width + height, end - width + height);
+                AddShape(material, across * way, along, outward, edge - length, edge + length, edge + length + height, edge - length + height);
+            }
+        }
+
         static Vector3 Abs(Vector3 value) => new Vector3(Mathf.Abs(value.x), Mathf.Abs(value.y), Mathf.Abs(value.z));
 
         /// <summary>A triangle or a quad, with its corners in either order.</summary>

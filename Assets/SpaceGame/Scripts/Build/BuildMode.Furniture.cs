@@ -7,7 +7,9 @@ namespace SpaceGame
     /// <summary>Furniture. It stands anywhere on the floor, or hangs on a wall.</summary>
     public partial class BuildMode
     {
-        const float Grid = 0.1f, TurnStep = 45f, WallReach = 0.9f;
+        const float Grid = 0.1f, WallReach = 0.9f;
+        /// <summary>With clipping on, everything can be placed more freely.</summary>
+        const float ClipGrid = 0.05f;
         static readonly List<Vector2> Nudges = MakeNudges();
 
         /// <summary>The furniture that is being moved with what stands on it, or null.</summary>
@@ -16,6 +18,8 @@ namespace SpaceGame
         float turn;
         bool turnedByHand;
         int itemColor;
+
+        float TurnStep => Clipping ? 15f : 45f;
 
         /// <summary>What is being moved is not in its own way.</summary>
         bool IsCounted(FittingData item) => item != movedItem && (load == null || !load.Contains(item));
@@ -47,7 +51,7 @@ namespace SpaceGame
             }
             else if (GameInput.PaintPressed)
             {
-                Tell(structure.Change(plan => item.color = (item.color + 1) % Kit.itemColors.Length));
+                Change(plan => item.color = (item.color + 1) % Kit.itemColors.Length);
             }
             else if (GameInput.RemovePressed)
             {
@@ -61,9 +65,9 @@ namespace SpaceGame
             for (float step = TurnStep; step < 360f; step += TurnStep)
             {
                 float next = Mathf.Repeat(item.turn + step, 360f);
-                Vector3 position = Space.PushOut(type, item.position, next);
-                if (!Space.Holds(type, position, next, item, onTop) || ShipSpace.IsOn(type, position, next, structure.PlayerFeet)) continue;
-                Tell(structure.Change(plan => Space.Move(item, position, next)));
+                Vector3 position = Clipping ? item.position : Space.PushOut(type, item.position, next);
+                if (!Clipping && !Space.Holds(type, position, next, item, onTop) || ShipSpace.IsOn(type, position, next, structure.PlayerFeet)) continue;
+                Change(plan => Space.Move(item, position, next));
                 return;
             }
             hud.ShowMessage("There is no room to turn it", 2f);
@@ -72,7 +76,7 @@ namespace SpaceGame
         void Remove(FittingData item)
         {
             preview.Hide();
-            Tell(structure.Change(plan => plan.fittings.Remove(item)));
+            Change(plan => plan.fittings.Remove(item));
         }
 
         // ---------------------------------------------------------------- With furniture in hand
@@ -105,13 +109,18 @@ namespace SpaceGame
 
             bool fits = FindPlace(type, target, out Vector3 position);
             ShowItem(type, position, turn, !fits, movedItem);
-            Prompt = $"#{name}\n{(fits ? $"{Control.Place.Key()} place" : type.mount == Mount.Wall && Side.Axis(target.hit.side) == 1 ? "Goes on a wall" : "Does not fit here")}{keys}";
+            Prompt = $"#{name}\n{(fits ? $"{Control.Place.Key()} place" : Clipping ? "You are standing here" : (type.mount == Mount.Wall && Side.Axis(target.hit.side) == 1 ? "Goes on a wall" : "Does not fit here") + ClipKey)}{keys}";
             if (GameInput.PlacePressed && fits) Place(type, position);
         }
 
         /// <summary>Where the item in hand goes. Looks around a little if it does not fit exactly there.</summary>
         bool FindPlace(Fitting type, Target target, out Vector3 position)
         {
+            if (Clipping)
+            {
+                position = ExactPlace(type, target);
+                return !ShipSpace.IsOn(type, position, turn, structure.PlayerFeet);
+            }
             bool onWall = type.mount == Mount.Wall;
             int side = target.hit.side, axis = Side.Axis(side);
             Vector3 point = target.any ? target.hit.point : target.itemPoint;
@@ -156,6 +165,36 @@ namespace SpaceGame
             return false;
         }
 
+        /// <summary>
+        /// Exactly where the player looks: on floors and on top of other furniture, against walls and ceilings at any
+        /// height. Looking at the side of furniture, it goes through that.
+        /// </summary>
+        Vector3 ExactPlace(Fitting type, Target target)
+        {
+            bool onWall = type.mount == Mount.Wall;
+            int side = target.hit.side;
+            Vector3 point = target.hit.point;
+            if (target.item != null && (!onWall || !target.any))
+            {
+                side = Side.Up;
+                point = target.itemPoint;
+                if (!target.onItem) point.y = target.item.position.y;
+            }
+            bool level = Side.Axis(side) != 1;
+            if (onWall || level && !turnedByHand)
+            {
+                turn = ShipSpace.TurnFrom(level ? Side.Opposite(side) : Side.LevelTowards(target.direction));
+            }
+            else if (!turnedByHand)
+            {
+                int wall = Space.NearestWall(point, WallReach);
+                if (wall >= 0) turn = ShipSpace.TurnFrom(wall);
+            }
+            for (int i = 0; i < 3; i++)
+                if (i != Side.Axis(side)) point[i] = Snap(point[i], ClipGrid);
+            return ShipSpace.Against(type, point, side, turn);
+        }
+
         static List<Vector2> MakeNudges()
         {
             var nudges = new List<Vector2>();
@@ -173,16 +212,16 @@ namespace SpaceGame
             if (movedItem == null)
             {
                 // Keeps another one in hand
-                Tell(structure.Change(plan => plan.fittings.Add(new FittingData { item = type.id, position = position, turn = facing, color = color })));
+                Change(plan => plan.fittings.Add(new FittingData { item = type.id, position = position, turn = facing, color = color }));
                 return;
             }
             FittingData moved = movedItem;
             EmptyHand();
-            Tell(structure.Change(plan =>
+            Change(plan =>
             {
                 Space.Move(moved, position, facing);
                 moved.color = color;
-            }));
+            });
         }
 
         void PutBack()

@@ -193,18 +193,23 @@ namespace SpaceGame
         static bool Crosses(Box box, Vector3 from, Vector3 direction, out float near)
         {
             Quaternion back = Quaternion.Euler(0f, -box.turn, 0f);
-            from = back * (from - box.center);
-            direction = back * direction;
+            return Crosses(box.half, back * (from - box.center), back * direction, out near);
+        }
+
+        /// <summary>A box around the origin.</summary>
+        /// <param name="half">Half its size.</param>
+        public static bool Crosses(Vector3 half, Vector3 from, Vector3 direction, out float near)
+        {
             near = 0f;
             float far = float.MaxValue;
             for (int i = 0; i < 3; i++)
             {
                 if (Mathf.Abs(direction[i]) < 0.00001f)
                 {
-                    if (Mathf.Abs(from[i]) > box.half[i]) return false;
+                    if (Mathf.Abs(from[i]) > half[i]) return false;
                     continue;
                 }
-                float a = (-box.half[i] - from[i]) / direction[i], b = (box.half[i] - from[i]) / direction[i];
+                float a = (-half[i] - from[i]) / direction[i], b = (half[i] - from[i]) / direction[i];
                 near = Mathf.Max(near, Mathf.Min(a, b));
                 far = Mathf.Min(far, Mathf.Max(a, b));
             }
@@ -261,6 +266,29 @@ namespace SpaceGame
             return position;
         }
 
+        /// <summary>Where something goes that touches a surface, at a point that is looked at.</summary>
+        /// <param name="side">The side of the surface.</param>
+        public static Vector3 Against(Fitting type, Vector3 point, int side, float turn)
+        {
+            if (side == Side.Up && type.mount != Mount.Wall) return point;
+            Box box = Place(type.Extent, Vector3.zero, turn);
+            int axis = Side.Axis(side);
+            point[axis] += (side % 2 == 0 ? box.Reach[axis] : -box.Reach[axis]) - box.center[axis];
+            return point;
+        }
+
+        /// <summary>There is something against it, or in the same place.</summary>
+        bool Touches(Fitting type, Vector3 position, float turn, Predicate<FittingData> counts)
+        {
+            foreach (Bounds bounds in type.boxes)
+            {
+                Box mine = Place(bounds, position, turn);
+                mine = new Box(mine.center, mine.half + Vector3.one * 0.03f, turn);
+                if (OverlapsShip(mine) || plan.fittings.Exists(other => counts(other) && OverlapsAny(mine, other))) return true;
+            }
+            return false;
+        }
+
         /// <param name="counts">Which of the furniture already there is taken into account.</param>
         public bool Fits(Fitting type, Vector3 position, float turn, Predicate<FittingData> counts)
         {
@@ -314,7 +342,7 @@ namespace SpaceGame
                     foreach (float y in new[] { extent.min.y + 0.03f, extent.center.y, extent.max.y - 0.03f })
                     {
                         Vector3 point = position + rotation * new Vector3(x, y, -0.05f);
-                        if (behind == Side.Front && IsCockpitBack(point)) continue;
+                        if (behind == Side.Front && plan.IsCockpitBack(point)) continue;
                         Block block = plan.grid[BlockGrid.CellAt(point)];
                         if (block.kind == BlockKind.Glass || !block.Closes(Side.Opposite(behind))) return false;
                     }
@@ -335,13 +363,6 @@ namespace SpaceGame
                 else if (i == 4) return false;
             }
             return held >= 4;
-        }
-
-        /// <summary>In the wall at the back of the cockpit, beside or over the door.</summary>
-        bool IsCockpitBack(Vector3 point)
-        {
-            Vector3Int cell = BlockGrid.CellAt(point);
-            return cell.z == ShipPlan.Cockpit[0].min.z && plan.UseOf(cell) == CellUse.Cockpit && (Mathf.Abs(point.x) > 0.7f || point.y > 2.35f);
         }
 
         bool OverlapsShip(Box mine)
@@ -470,34 +491,56 @@ namespace SpaceGame
         /// Lets small items down onto the floor if what they stood on is gone, and removes furniture that has nothing to
         /// stand on or hang from any more. The names of what was removed are added to <paramref name="removed"/>.
         /// </summary>
-        public void Tidy(List<string> removed)
+        /// <param name="clipping">Leaves furniture where it is, as long as it touches something.</param>
+        public void Tidy(bool clipping, List<string> removed)
         {
             var settled = new HashSet<FittingData>();
-            var items = new List<FittingData>(plan.fittings);
-            items.Sort((a, b) => a.position.y.CompareTo(b.position.y));
-            foreach (FittingData item in items)
+            var left = new List<FittingData>(plan.fittings);
+            left.Sort((a, b) => a.free != b.free ? a.free.CompareTo(b.free) : a.position.y.CompareTo(b.position.y));
+            // Free ones can be held by something above them, so until nothing more has a hold
+            for (int before = -1; before != left.Count;)
+            {
+                before = left.Count;
+                left.RemoveAll(item =>
+                {
+                    if (!Settles(item)) return false;
+                    settled.Add(item);
+                    return true;
+                });
+            }
+
+            foreach (FittingData item in left)
             {
                 Fitting type = kit.Find(item.item);
-                if (type.small && !Holds(type, item.position, item.turn, settled.Contains))
+                Vector3 lower = item.position;
+                int height = Mathf.FloorToInt(lower.y / Cell + 0.01f);
+                for (int down = 0; down < 4 && type.small && !settled.Contains(item); down++)
                 {
-                    Vector3 lower = item.position;
-                    int height = Mathf.FloorToInt(lower.y / Cell + 0.01f);
-                    for (int down = 0; down < 4; down++)
-                    {
-                        lower.y = (height - down) * Cell;
-                        if (!Holds(type, lower, item.turn, settled.Contains)) continue;
-                        item.position = lower;
-                        break;
-                    }
-                }
-                if (Holds(type, item.position, item.turn, settled.Contains))
-                {
+                    lower.y = (height - down) * Cell;
+                    if (!Stands(type, lower, item.turn)) continue;
+                    item.position = lower;
                     settled.Add(item);
-                    continue;
                 }
+                if (settled.Contains(item)) continue;
                 plan.fittings.Remove(item);
                 removed.Add(type.label);
             }
+            // Some may have a place of their own again
+            foreach (FittingData item in plan.fittings)
+                if (item.free && Holds(kit.Find(item.item), item.position, item.turn, other => other != item)) item.free = false;
+
+            bool Settles(FittingData item)
+            {
+                Fitting type = kit.Find(item.item);
+                if (!item.free && Stands(type, item.position, item.turn)) return true;
+                if (!item.free && !clipping || !Touches(type, item.position, item.turn, settled.Contains)) return false;
+                item.free = true;
+                return true;
+            }
+
+            // What is free is not in the way of the others
+            bool Stands(Fitting type, Vector3 position, float turn) =>
+                Fits(type, position, turn, other => settled.Contains(other) && !other.free) && IsSupported(type, position, turn, settled.Contains);
         }
     }
 }

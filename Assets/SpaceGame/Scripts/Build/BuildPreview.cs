@@ -14,6 +14,9 @@ namespace SpaceGame
         readonly MeshFilter filter;
         readonly MeshRenderer renderer;
         readonly List<(Vector3Int cell, Block block)> shown = new List<(Vector3Int, Block)>();
+        // Neon uses the same object
+        readonly List<StripData> shownStrips = new List<StripData>();
+        float shownWidth;
 
         // A part or furniture
         Transform model;
@@ -43,16 +46,53 @@ namespace SpaceGame
             if (!blocks.activeSelf || !IsShown(cells))
             {
                 shown.Clear();
+                shownStrips.Clear();
                 shown.AddRange(cells);
                 var around = new Dictionary<Vector3Int, Block>();
                 foreach (var (cell, block) in cells) around[cell] = block;
                 var mesh = new BlockMesh((block, side) => kit.ghostMaterial);
                 foreach (var (cell, block) in cells) mesh.Add(cell, block, at => around.TryGetValue(at, out Block next) ? next : default);
-                if (filter.sharedMesh != null) Object.Destroy(filter.sharedMesh);
-                filter.sharedMesh = mesh.ToMesh("Preview");
-                blocks.SetActive(true);
+                Show(mesh);
             }
             renderer.sharedMaterial = material;
+        }
+
+        void Show(BlockMesh mesh)
+        {
+            if (filter.sharedMesh != null) Object.Destroy(filter.sharedMesh);
+            filter.sharedMesh = mesh.ToMesh("Preview");
+            blocks.SetActive(true);
+        }
+
+        /// <param name="around">Shown around strips that are there already, instead of in their place.</param>
+        public void ShowStrips(List<StripData> strips, Material material, bool around = false)
+        {
+            HideModel();
+            if (strips.Count == 0)
+            {
+                HideBlocks();
+                return;
+            }
+            float width = StripData.HalfWidth + (around ? 0.02f : 0f);
+            if (!blocks.activeSelf || width != shownWidth || !IsShown(strips))
+            {
+                shown.Clear();
+                shownStrips.Clear();
+                shownStrips.AddRange(strips);
+                shownWidth = width;
+                var mesh = new BlockMesh(null);
+                foreach (StripData strip in strips) mesh.AddStrip(kit.ghostMaterial, strip, width, StripData.Thickness + (around ? 0.02f : 0.004f));
+                Show(mesh);
+            }
+            renderer.sharedMaterial = material;
+        }
+
+        bool IsShown(List<StripData> strips)
+        {
+            if (strips.Count != shownStrips.Count) return false;
+            for (int i = 0; i < strips.Count; i++)
+                if (strips[i].from != shownStrips[i].from || strips[i].to != shownStrips[i].to || strips[i].side != shownStrips[i].side) return false;
+            return true;
         }
 
         bool IsShown(List<(Vector3Int cell, Block block)> cells)

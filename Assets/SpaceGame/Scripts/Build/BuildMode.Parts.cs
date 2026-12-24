@@ -23,7 +23,7 @@ namespace SpaceGame
             else if (GameInput.RemovePressed)
             {
                 preview.Hide();
-                Tell(structure.Change(plan => plan.Remove(part)));
+                Change(plan => plan.Remove(part));
             }
         }
 
@@ -35,7 +35,7 @@ namespace SpaceGame
             {
                 PartData gone = movedPart;
                 EmptyHand();
-                Tell(structure.Change(plan => plan.Remove(gone)));
+                Change(plan => plan.Remove(gone));
                 return;
             }
             if (!target.any)
@@ -47,16 +47,17 @@ namespace SpaceGame
 
             PartData place = FindPlace(type, target.hit, out string problem);
             ShowPart(place, problem);
-            Prompt = $"#{type.name}\n{problem ?? $"{Control.Place.Key()} place"}{keys}";
+            bool clips = problem != null && !Clipping && Plan.Problem(place, true) == null;
+            Prompt = $"#{type.name}\n{problem ?? $"{Control.Place.Key()} place"}{(clips ? ClipKey : "")}{keys}";
             if (!GameInput.PlacePressed || problem != null) return;
             PartData old = movedPart;
             bool keep = old == null && type != ShipPart.Airlock;
             if (!keep) EmptyHand();
-            Tell(structure.Change(plan =>
+            Change(plan =>
             {
                 if (old != null) plan.Remove(old);
                 plan.Add(place);
-            }));
+            });
         }
 
         /// <summary>The best place for a part near what the player looks at. If there is none, says why.</summary>
@@ -72,7 +73,7 @@ namespace SpaceGame
             problem = null;
             foreach (PartData place in Places(type, hit))
             {
-                string wrong = Plan.Problem(place) ?? (IsOnPlayer(place) ? "You are standing here" : null);
+                string wrong = Plan.Problem(place, Clipping) ?? (IsOnPlayer(place) ? "You are standing here" : null);
                 if (first == null)
                 {
                     first = place;

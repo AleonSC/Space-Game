@@ -85,7 +85,8 @@ Press **B** to build where you stand, and **Tab** to fly around the ship while y
 | X | Remove. Hold and drag for an area |
 | F | Swap blocks that are there for others (glass into a wall) instead of adding |
 | R / C / Z | Turn / colour / undo |
-| Middle click | Take the same block in hand |
+| V | Clipping on or off |
+| Middle click | Take the same block or neon in hand |
 | Right click | Empty hands |
 | N | Start over with just the cockpit. Again: the default ship |
 
@@ -95,6 +96,7 @@ Press **B** to build where you stand, and **Tab** to fly around the ship while y
 | Ladder | Look up and walk to climb | On a wall |
 | Room | A whole room of blocks. Hold and drag to draw its floor plan, mouse wheel for the height | Next to what is there |
 | Paint | Colours one side of a block, inside or outside | |
+| Neon | Glowing strips, inside or outside. Click for a short one, hold and drag for a line | On the flat sides of blocks |
 | Engine | Without one the ship can't fly. One moves 700 blocks at full speed (the default ship has 613). | On the hull, with nothing behind it |
 | Small engine | Half the size, a quarter of the power | The same |
 | Landing leg | The ship lands if the legs keep it from tipping over. | Under the ship |
@@ -102,6 +104,8 @@ Press **B** to build where you stand, and **Tab** to fly around the ship while y
 | Door | Opens by itself | In a wall |
 | Tether spot | To clip on to during a spacewalk | On the hull |
 
+- **Clipping:** with it on, furniture, blocks and parts go through each other. Furniture goes exactly where you look, at any height, and turns in steps of 15°. Only the way out of the airlock has to stay free. What you placed stays when you turn it off.
+- **Neon colours:** C takes the next one. **Hold C and turn the wheel** for any other colour. Click on a strip to give it, and all that is joined to it, the colour in your hand. The light switch does not dim neon.
 - The ship can be 24 m wide, 19 m high and 38 m long.
 - **A hole in the hull lets the air out** of that room. In build mode a marker shows where. Doors keep the air in the other rooms.
 

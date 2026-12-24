@@ -236,7 +236,7 @@ namespace SpaceGame
                     bool outside = place == Place.BuildOutside;
                     return "#BUILDING\n" + (outside ? Walk("fly") + upDown + Line("faster", Control.Sprint) : "") +
                            "[Wheel]\tchoose\n" + Line("category", Control.PreviousGroup, Control.NextGroup) + Line("build, hold for an area", Control.Place) +
-                           Line("remove, hold for an area", Control.Remove) + Line("turn", Control.Turn) + Line("colour", Control.Colour) + Line("undo", Control.Undo) +
+                           Line("remove, hold for an area", Control.Remove) + Line("turn", Control.Turn) + Line("colour", Control.Colour) + Line("clipping", Control.Clip) + Line("undo", Control.Undo) +
                            Line(outside ? "back on foot" : "fly around the ship", Control.BuildView) + Line("new ship", Control.NewShip) + Line("done", Control.Build);
             }
         }

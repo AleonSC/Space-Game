@@ -13,7 +13,7 @@ namespace SpaceGame
         static InputAction move, lookMouse, lookStick, sprint, jump, interact;
         static InputAction steerStick, throttle, strafeX, strafeY, roll, boost, allStop, freeLook, view, nextTarget, warp, land;
         static InputAction reel;
-        static InputAction build, place, cancel, turn, paint, remove, undo, buildView, newShip, swap, pick;
+        static InputAction build, place, cancel, turn, paint, remove, undo, buildView, newShip, swap, pick, clip;
         static InputAction wheel, nextItem, previousItem, nextGroup, previousGroup;
         static InputAction pause, help;
         static int interactConsumedFrame;
@@ -55,12 +55,14 @@ namespace SpaceGame
         public static bool CancelPressed => cancel.WasPressedThisFrame();
         public static bool TurnPressed => turn.WasPressedThisFrame();
         public static bool PaintPressed => paint.WasPressedThisFrame();
+        public static bool PaintHeld => paint.IsPressed();
         public static bool RemovePressed => remove.WasPressedThisFrame();
         public static bool RemoveHeld => remove.IsPressed();
         public static bool UndoPressed => undo.WasPressedThisFrame();
         public static bool BuildViewPressed => buildView.WasPressedThisFrame();
         public static bool SwapPressed => swap.WasPressedThisFrame();
         public static bool PickPressed => pick.WasPressedThisFrame();
+        public static bool ClipPressed => clip.WasPressedThisFrame();
         public static bool NewShipPressed => newShip.WasPressedThisFrame();
         /// <summary>1 for the next, -1 for the previous, 0 for no change.</summary>
         public static int NextGroup => Step(nextGroup, previousGroup, 0f);
@@ -148,6 +150,7 @@ namespace SpaceGame
             Together(newShip, "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder");
             swap = Button(Control.Swap, "<Gamepad>/leftStickPress");
             pick = Button(Control.Pick);
+            clip = Button(Control.Clip);
             wheel = map.AddAction("Wheel", InputActionType.Value, "<Mouse>/scroll/y");
             nextItem = Button(Control.NextItem, "<Gamepad>/dpad/right");
             previousItem = Button(Control.PreviousItem, "<Gamepad>/dpad/left");

@@ -19,9 +19,9 @@ namespace SpaceGame.EditorTools
         // Space
         public readonly Material rock, globe, rings, beaconGlow, beaconBeam, warp, reactor, dust, sky, blackHole, tesseract;
         public readonly Material ufoHull, ufoRim, ufoDome, ufoGlow;
-        // Blocks, by colour. There is one material for all light blocks, which the game tints
+        // Blocks, by colour. There is one material for all light blocks and one for all neon, which the game tints
         public readonly Material[] hullBlocks, floorBlocks;
-        public readonly Material lightBlock;
+        public readonly Material lightBlock, neon;
         public readonly Color[] blockColors, blockLight;
         // Furniture and its colours
         public readonly Material leaf, soil, water, lampGlow, growGlow, picture, hologram, ghost, blockedGhost;
@@ -130,6 +130,7 @@ namespace SpaceGame.EditorTools
                 new Color(0.32f, 1f, 0.90f), new Color(0.35f, 0.58f, 1f), new Color(0.20f, 0.28f, 0.95f), new Color(0.80f, 0.42f, 1f)
             };
             lightBlock = Glow("Light Block", Color.white, 1f);
+            neon = Glow("Neon", Color.white, 1f);
             itemColors = new[]
             {
                 new ItemColor { name = "blue", fabric = fabric, accent = accent },
