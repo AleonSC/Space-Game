@@ -4,8 +4,8 @@
 *.mat text eol=lf merge=unityyamlmerge
 *.meta text eol=lf
 *.png binary
+*.fbx binary
 *.wav binary
 *.ogg binary
 *.mp3 binary
-*.fbx binary
 *.blend binary

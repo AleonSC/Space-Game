@@ -92,6 +92,23 @@ namespace SpaceGame.EditorTools
             growGlow = Glow("Grow Light", new Color(0.85f, 0.45f, 1f), 1.8f);
             picture = Lit("Picture", Color.white, 0f, 0.2f, "Goliath", 0.7f);
             picture.SetTextureOffset("_BaseMap", new Vector2(0.5f, 0.5f));
+            // These are only for the models from Blender, which look them up by name
+            Lit("Wood", new Color(0.56f, 0.34f, 0.19f), 0f, 0.45f, "Wood", 0.6f);
+            Lit("Brass", new Color(0.78f, 0.56f, 0.24f), 0.85f, 0.65f);
+            Lit("Paper", new Color(0.80f, 0.74f, 0.60f), 0f, 0.2f);
+            Lit("Ceramic", new Color(0.82f, 0.81f, 0.78f), 0f, 0.75f);
+            Lit("Red", new Color(0.55f, 0.05f, 0.04f), 0.1f, 0.6f);
+            Lit("Pine", new Color(0.06f, 0.20f, 0.09f), 0f, 0.2f);
+            Lit("Blossom", new Color(0.85f, 0.32f, 0.48f), 0f, 0.3f);
+            Lit("Sand", new Color(0.62f, 0.51f, 0.37f), 0f, 0.1f);
+            Lit("Meteorite", new Color(0.34f, 0.30f, 0.28f), 0.35f, 0.4f, "Rock", 0.5f);
+            Lit("Lens", new Color(0.04f, 0.10f, 0.22f), 0.3f, 0.95f);
+            Lit("Visor", new Color(0.95f, 0.62f, 0.20f), 1f, 0.9f);
+            Lit("Tea", new Color(0.32f, 0.12f, 0.03f), 0f, 0.9f);
+            Glow("Lava", new Color(1f, 0.22f, 0.10f), 1.3f);
+            Glow("Crystal", new Color(0.35f, 0.45f, 1f), 0.45f);
+            Glow("Neon Pink", new Color(1f, 0.15f, 0.50f), 2.6f);
+            Glow("Neon Blue", new Color(0.15f, 0.60f, 1f), 2.6f);
             hologram = Ghost("Hologram", new Color(0.3f, 0.85f, 1.3f, 0.55f));
             ghost = Ghost("Preview", new Color(0.25f, 1.1f, 0.55f, 0.5f));
             blockedGhost = Ghost("Preview Blocked", new Color(1.3f, 0.2f, 0.12f, 0.5f));
@@ -188,6 +205,9 @@ namespace SpaceGame.EditorTools
             if (asset == null) throw new FileNotFoundException($"Missing asset: {Root}/{relativePath}");
             return asset;
         }
+
+        /// <summary>A material by the name of its file.</summary>
+        public static Material Find(string name) => Load<Material>($"Generated/Materials/{name}.mat");
 
         /// <param name="bumps">The texture with the bumps, if they are not the ones that belong to <paramref name="texture"/>.</param>
         static Material Lit(string name, Color color, float metallic, float smoothness, string texture = null, float tileMetres = 1f, string bumps = null)
