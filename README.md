@@ -5,6 +5,7 @@ the ship behind it: rooms, windows, engines, landing gear, an airlock. Then fly 
 Recover the five survey beacons; if the hull gets damaged, repair it at the repair console in an engine room.
 Three planets orbit a sun, and the sun orbits a huge black hole. The warp drive (**R**) takes you there; press **G** to land.
 Stop the ship and use the airlock to go outside: floating in space, or down the ramp after a landing.
+Or stay inside and send a drone out from a drone station.
 Now and then a UFO flies by and watches you from a distance.
 Get too close to the black hole and you fall in, to whatever is inside.
 
@@ -94,6 +95,21 @@ Press **B** in the cockpit for the deck plan. In a room, **B** is for furniture 
 - Oxygen lasts 3 minutes and the RCS tank holds 40 seconds of thrust. The airlock refills both.
 - If the oxygen runs out, the ship reels you back in. With an empty tank, hold R for the same.
 
+### Drone
+
+Put a **Drone station** in a room (Engineering, or build a **Drone bay**). Stop the ship or land, and press **F** at the station.
+
+| | |
+|---|---|
+| WASD, Space / Ctrl | Fly, up / down |
+| Mouse | Look |
+| Shift | Faster (120 m/s instead of 30), uses the battery 3 times as fast |
+| V | Outside view |
+| F | Send it back. It flies home by itself; **F** at the station takes over again. |
+
+- It gets 3 km away from the ship and flies for 5 minutes. After that it comes back by itself. The station charges it.
+- Beacons can be recovered with it: fly close to one.
+
 ### Black hole
 
 | Distance to the centre | |
@@ -118,6 +134,7 @@ Beacons, hull and rooms stay as they were.
 - Planets: orbits and sizes on the objects under **Universe** (`CelestialBody`), warp speed on **Ship** (`WarpDrive`),
   landing on **Ship** (`LandingGear`). Mountains, seas and colours are in `Scripts/Planets/PlanetShape.cs`;
   run **Space Game > Redraw Planet Maps** after changing them.
+- Drone: speed, range and battery on the **Drone** object (`Drone`).
 - Black hole: size, pull and orbit time on **Universe > Black Hole** (`BlackHole`),
   the look on the **Black Hole** material. **Disc Thickness** there also sets how high the ship skims.
 - Tesseract: speed and light on **Universe > Tesseract** (its menu has **Enter Now** for testing while playing),

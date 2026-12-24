@@ -58,6 +58,20 @@ namespace SpaceGame
             if (Target == null || !Target.isActiveAndEnabled) SelectNearestBeacon();
         }
 
+        /// <summary>The closest beacon that still has to be recovered, or null.</summary>
+        public Beacon FindBeacon(Vector3 place, float within)
+        {
+            Beacon found = null;
+            foreach (Beacon beacon in beacons)
+            {
+                float distance = (beacon.transform.position - place).magnitude;
+                if (!beacon.isActiveAndEnabled || distance > within) continue;
+                within = distance;
+                found = beacon;
+            }
+            return found;
+        }
+
         void SelectNearestBeacon()
         {
             Target = null;

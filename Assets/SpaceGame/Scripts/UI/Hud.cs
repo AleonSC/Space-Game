@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace SpaceGame
 {
-    /// <summary>Screen overlay: crosshair and prompts on foot, flight instruments at the helm, suit gauges outside.</summary>
+    /// <summary>Screen overlay: crosshair and prompts on foot, flight instruments at the helm, suit gauges outside, and the picture from the drone.</summary>
     [DefaultExecutionOrder(200)] // after the camera has moved
     public class Hud : MonoBehaviour
     {
@@ -14,6 +14,7 @@ namespace SpaceGame
         public Interactor interactor;
         public Spacewalk spacewalk;
         public Airlock airlock;
+        public Drone drone;
         public Mission mission;
         public BuildMode building;
         public BlackHole blackHole;
@@ -33,9 +34,6 @@ namespace SpaceGame
         public Image hullFill;
         public RectTransform stickArea;
         public RectTransform stickDot;
-        public RectTransform targetMarker;
-        public RectTransform targetArrow;
-        public Text targetLabel;
 
         [Header("Outside")]
         public GameObject suitPanel;
@@ -46,11 +44,23 @@ namespace SpaceGame
         public Text tetherLabel;
         public Image blackout;
 
+        [Header("Drone")]
+        public GameObject dronePanel;
+        public Text droneSpeed;
+        public Image batteryFill;
+        public Text batteryLabel;
+        public Image signalFill;
+        [Tooltip("Noise, twice the size of the screen.")]
+        public Image interference;
+
         [Header("Building")]
         public GameObject buildPanel;
         public Text catalogue;
 
         [Header("General")]
+        public HudMarker marker;
+        [Tooltip("Where the ship is, while flying the drone.")]
+        public HudMarker homeMarker;
         public Text message;
         public Text beaconCount;
         public Text help;
@@ -77,7 +87,11 @@ namespace SpaceGame
         const string SuitHelp =
             "WASD  thrust\nSpace / Ctrl  up, down\nMouse  look\nQ / E  roll\nX  brake\nR  reel in, no fuel\nF  clip on, use\nH  hide help";
 
+        const string DroneHelp =
+            "WASD  fly\nSpace / Ctrl  up, down\nMouse  look\nShift  faster\nV  outside view\nF  send it back\nH  hide help";
+
         const float ShowAltitude = 60000f; // metres
+        const float DroneAltitude = 3000f, FindsBeacons = 5000f;
         const float VeryFar = 100000f;
 
         float messageTime;
@@ -99,7 +113,9 @@ namespace SpaceGame
             bool outside = spacewalk.Active;
             bool planning = building.deckPlan.IsOpen, decorating = building.Active && !planning;
             pausePanel.SetActive(GameSession.Paused);
-            crosshair.SetActive(!flying && !planning);
+            crosshair.SetActive(!flying && !planning && !drone.InUse);
+            dronePanel.SetActive(drone.Controlled);
+            ShowInterference();
             buildPanel.SetActive(decorating);
             catalogue.text = building.Catalogue;
             flightPanel.SetActive(flying);
@@ -109,7 +125,7 @@ namespace SpaceGame
                 : new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, spacewalk.Blackout));
 
             if (GameInput.HelpPressed) showHelp = !showHelp;
-            help.text = !showHelp ? "" : flying ? FlightHelp : outside ? SuitHelp : planning ? PlanHelp : decorating ? BuildHelp : player.Outside ? GroundHelp : FootHelp;
+            help.text = !showHelp || drone.InUse && !drone.Controlled ? "" : drone.Controlled ? DroneHelp : flying ? FlightHelp : outside ? SuitHelp : planning ? PlanHelp : decorating ? BuildHelp : player.Outside ? GroundHelp : FootHelp;
 
             Interactable usable = interactor.Current;
             prompt.text = decorating ? building.Prompt : usable != null ? $"[F]  {usable.Prompt}" : flying ? FlightPrompt() : "";
@@ -120,18 +136,48 @@ namespace SpaceGame
 
             if (flying) UpdateFlight();
             if (outside) UpdateSuit();
+            if (drone.Controlled) UpdateDrone();
             if (player.AtLimit && !atLimit) ShowMessage("This is as far as you can go on foot.", 4f);
             atLimit = player.AtLimit;
 
             NavPoint target = mission.Target;
+            Vector3 eye = view.transform.position, hatch = airlock.outerDoor.transform.position + Vector3.up;
+            Beacon beacon = drone.Controlled ? mission.FindBeacon(eye, FindsBeacons) : null;
             if (flying && target != null)
-                ShowMarker(target.transform.position, $"{target.label}\n{FormatDistance(target.Distance)}");
+                marker.Show(view, target.transform.position, $"{target.label}\n{FormatDistance(target.Distance)}");
+            else if (beacon != null)
+                marker.Show(view, beacon.transform.position, $"{beacon.Label}\n{FormatDistance((beacon.transform.position - eye).magnitude)}");
             else if (outside && !airlock.PlayerInChamber)
-                ShowMarker(airlock.outerDoor.transform.position + Vector3.up, "Airlock");
+                marker.Show(view, hatch, "Airlock");
             else if (player.Outside && !airlock.PlayerInChamber)
-                ShowMarker(airlock.outerDoor.transform.position + Vector3.up, $"Ship\n{FormatDistance((airlock.outerDoor.transform.position - view.transform.position).magnitude)}");
+                marker.Show(view, hatch, $"Ship\n{FormatDistance((hatch - eye).magnitude)}");
             else
-                targetMarker.gameObject.SetActive(false);
+                marker.Hide();
+
+            if (drone.Controlled && drone.Distance > 15f) homeMarker.Show(view, drone.Station.Hatch, $"Ship\n{FormatDistance(drone.Distance)}");
+            else homeMarker.Hide();
+        }
+
+        void UpdateDrone()
+        {
+            float altitude = drone.Altitude, battery = drone.Battery;
+            droneSpeed.text = FormatSpeed(drone.Speed) + (altitude < DroneAltitude ? $"\n{FormatDistance(altitude)} above {space.Nearest.Label}" : "");
+            batteryFill.fillAmount = battery;
+            batteryFill.color = battery > 0.2f ? Normal : Danger;
+            batteryLabel.text = $"BATTERY  {battery * 100f:0}%";
+            signalFill.fillAmount = drone.Signal;
+            signalFill.color = drone.Signal > 0.2f ? Normal : Danger;
+        }
+
+        /// <summary>Jumps around, so that it looks like a bad picture.</summary>
+        void ShowInterference()
+        {
+            float strength = drone.Interference;
+            if (interference.gameObject.activeSelf != strength > 0.01f) interference.gameObject.SetActive(strength > 0.01f);
+            if (strength <= 0.01f || GameSession.Paused) return;
+            interference.color = new Color(1f, 1f, 1f, strength);
+            interference.rectTransform.anchoredPosition = new Vector2(Random.Range(-500f, 500f), Random.Range(-600f, 600f));
+            interference.rectTransform.localScale = new Vector3(Random.value < 0.5f ? 1f : -1f, Random.value < 0.5f ? 1f : -1f, 1f);
         }
 
         void UpdateSuit()
@@ -193,33 +239,6 @@ namespace SpaceGame
             hullFill.color = hull.Integrity > 35f ? Normal : Danger;
 
             stickDot.anchoredPosition = seat.Stick * (stickArea.rect.width * 0.5f);
-        }
-
-        /// <summary>Marks a place in the world, or points to it from the edge of the screen.</summary>
-        void ShowMarker(Vector3 place, string label)
-        {
-            targetMarker.gameObject.SetActive(true);
-            targetLabel.text = label;
-
-            var canvas = (RectTransform)targetMarker.parent;
-            Vector2 half = canvas.rect.size * 0.5f;
-            Vector3 viewport = view.WorldToViewportPoint(place);
-            var position = new Vector2((viewport.x - 0.5f) * canvas.rect.width, (viewport.y - 0.5f) * canvas.rect.height);
-            if (viewport.z < 0f) position = -position; // behind the camera the projection is mirrored
-
-            Vector2 limit = half - new Vector2(90f, 190f); // clear of the gauges
-            bool onScreen = viewport.z > 0f && Mathf.Abs(position.x) < limit.x && Mathf.Abs(position.y) < limit.y;
-            if (!onScreen)
-            {
-                // Slide out along the direction to the target until it reaches the edge.
-                if (position.sqrMagnitude < 1f) position = Vector2.down;
-                position *= Mathf.Min(limit.x / Mathf.Max(Mathf.Abs(position.x), 0.001f),
-                                      limit.y / Mathf.Max(Mathf.Abs(position.y), 0.001f));
-                targetArrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(position.y, position.x) * Mathf.Rad2Deg - 90f);
-            }
-
-            targetArrow.gameObject.SetActive(!onScreen);
-            targetMarker.anchoredPosition = position;
         }
 
         public static string FormatDistance(float metres) =>

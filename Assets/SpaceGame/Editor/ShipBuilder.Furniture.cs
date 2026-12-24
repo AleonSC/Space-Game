@@ -50,6 +50,7 @@ namespace SpaceGame.EditorTools
             Reactor();
             CoolantTanks();
             RepairConsole();
+            DroneConsole();
             category = "Plants";
             TallPlant();
             PottedPlant();

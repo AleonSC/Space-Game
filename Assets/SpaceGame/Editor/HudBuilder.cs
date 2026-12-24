@@ -38,8 +38,12 @@ namespace SpaceGame.EditorTools
             Place(hud.help.rectTransform, Vector2.zero, new Vector2(40f, 36f), new Vector2(460f, 400f));
 
             BuildFlightPanel(canvas, hud);
-            BuildTargetMarker(canvas, hud);
+            BuildDronePanel(canvas, hud);
+            hud.marker = BuildMarker(canvas, "Target Marker", new Color(1f, 0.65f, 0.25f));
+            hud.homeMarker = BuildMarker(canvas, "Home Marker", Line);
             BuildCatalogue(canvas, hud);
+            hud.interference = Picture(canvas, "Interference", "static", Center, Vector2.zero, new Vector2(5000f, 2400f), Color.white);
+            hud.interference.gameObject.SetActive(false);
             hud.blackout = Picture(canvas, "Blackout", null, Center, Vector2.zero, Vector2.zero, Color.clear);
             Stretch(hud.blackout.rectTransform);
             hud.message.transform.SetAsLastSibling();
@@ -78,15 +82,32 @@ namespace SpaceGame.EditorTools
             hud.hullFill = Bar(rect, "HULL", new Vector2(170f, 48f), out _);
         }
 
-        static void BuildTargetMarker(Transform canvas, Hud hud)
+        /// <summary>The picture of the drone's camera.</summary>
+        static void BuildDronePanel(Transform canvas, Hud hud)
         {
-            Image bracket = Picture(canvas, "Target Marker", "bracket", Center, Vector2.zero, new Vector2(56f, 56f), new Color(1f, 0.65f, 0.25f, 0.95f));
-            hud.targetMarker = bracket.rectTransform;
-            hud.targetArrow = Picture(bracket.transform, "Arrow", "arrow", Center, Vector2.zero, new Vector2(30f, 30f), new Color(1f, 0.65f, 0.25f)).rectTransform;
-            hud.targetLabel = OverlayLabel(bracket.transform, "Label", 20, TextAnchor.UpperCenter);
-            hud.targetLabel.color = new Color(1f, 0.8f, 0.5f);
-            Place(hud.targetLabel.rectTransform, Bottom, new Vector2(0f, -4f), new Vector2(300f, 60f));
-            hud.targetLabel.rectTransform.pivot = new Vector2(0.5f, 1f);
+            Image feed = Picture(canvas, "Drone Panel", "feed", Center, Vector2.zero, Vector2.zero, Color.white);
+            Stretch(feed.rectTransform);
+            hud.dronePanel = feed.gameObject;
+
+            Text title = OverlayLabel(feed.transform, "Title", 24, TextAnchor.UpperLeft);
+            title.text = "DRONE";
+            Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(40f, -36f), new Vector2(400f, 40f));
+            hud.droneSpeed = OverlayLabel(feed.transform, "Speed", 32, TextAnchor.LowerCenter);
+            Place(hud.droneSpeed.rectTransform, Bottom, new Vector2(0f, 92f), new Vector2(700f, 90f));
+            hud.batteryFill = Bar(feed.transform, "BATTERY", new Vector2(-170f, 48f), out hud.batteryLabel);
+            hud.signalFill = Bar(feed.transform, "SIGNAL", new Vector2(170f, 48f), out _);
+        }
+
+        static HudMarker BuildMarker(Transform canvas, string name, Color color)
+        {
+            Image bracket = Picture(canvas, name, "bracket", Center, Vector2.zero, new Vector2(56f, 56f), color);
+            var marker = bracket.gameObject.AddComponent<HudMarker>();
+            marker.arrow = Picture(bracket.transform, "Arrow", "arrow", Center, Vector2.zero, new Vector2(30f, 30f), color).rectTransform;
+            marker.label = OverlayLabel(bracket.transform, "Label", 20, TextAnchor.UpperCenter);
+            marker.label.color = Color.Lerp(color, Color.white, 0.35f);
+            Place(marker.label.rectTransform, Bottom, new Vector2(0f, -4f), new Vector2(300f, 60f));
+            marker.label.rectTransform.pivot = new Vector2(0.5f, 1f);
+            return marker;
         }
 
         static void BuildCatalogue(Transform canvas, Hud hud)

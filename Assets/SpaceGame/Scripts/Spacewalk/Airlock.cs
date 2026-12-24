@@ -33,7 +33,7 @@ namespace SpaceGame
         [Header("Collision")]
         [Tooltip("Simple boxes for walking around inside.")]
         public GameObject[] insideCollision;
-        [Tooltip("The detailed hull, used in vacuum.")]
+        [Tooltip("The detailed hull, used in vacuum and by the drone.")]
         public GameObject[] outsideCollision;
 
         static readonly Color Safe = new Color(0.88f, 0.95f, 1f);
@@ -169,8 +169,14 @@ namespace SpaceGame
             bool vacuum = next == State.Vacuum;
             innerDoor.mode = vacuum ? DoorMode.Closed : DoorMode.Automatic;
             outerDoor.mode = vacuum ? DoorMode.Open : DoorMode.Closed;
-            foreach (GameObject part in insideCollision) part.SetActive(!vacuum);
-            foreach (GameObject part in outsideCollision) part.SetActive(vacuum);
+            UseHullCollision(vacuum);
+        }
+
+        /// <summary>For something that floats around the ship. While it is on, nobody can walk in the cockpit or the airlock.</summary>
+        public void UseHullCollision(bool on)
+        {
+            foreach (GameObject part in insideCollision) part.SetActive(!on);
+            foreach (GameObject part in outsideCollision) part.SetActive(on);
         }
 
         void ShowStatus()

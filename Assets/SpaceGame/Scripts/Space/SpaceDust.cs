@@ -2,13 +2,14 @@ using UnityEngine;
 
 namespace SpaceGame
 {
-    /// <summary>Specks drifting past the ship, stretched into streaks at speed. Gives a sense of motion in empty space.</summary>
+    /// <summary>Specks drifting past the ship, or its drone, stretched into streaks at speed. Gives a sense of motion in empty space.</summary>
     [RequireComponent(typeof(MeshFilter))]
     public class SpaceDust : MonoBehaviour
     {
         public ShipFlight ship;
         public BlackHole blackHole;
         public Tesseract tesseract;
+        public Drone drone;
         public int count = 350;
         public float range = 70f;
         [Tooltip("Around the ship (m).")]
@@ -45,7 +46,6 @@ namespace SpaceGame
             mesh.vertices = vertices;
             mesh.colors = colors;
             mesh.SetIndices(indices, MeshTopology.Lines, 0);
-            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * (range * 4f));
             GetComponent<MeshFilter>().sharedMesh = mesh;
         }
 
@@ -60,6 +60,12 @@ namespace SpaceGame
             // Fades on the way into the tesseract, where everything moves slowly
             float shown = tesseract.Inside ? Mathf.Clamp01(tesseract.InsideFor / 3f) : 1f - tesseract.Arriving;
             if (!tesseract.Inside) velocity *= shown;
+            Vector3 center = Vector3.zero;
+            if (drone.Controlled)
+            {
+                center = drone.transform.position;
+                velocity += ship.Rotation * drone.Velocity;
+            }
             Vector3 travelled = velocity * Time.deltaTime;
             Quaternion toShip = Quaternion.Inverse(ship.Rotation);
             // Never shorter than a few centimetres, so specks stay visible when drifting.
@@ -75,6 +81,7 @@ namespace SpaceGame
 
                 Vector3 point = toShip * offset;
                 float distance = point.magnitude;
+                point += center;
                 float alpha = Mathf.InverseLerp(range, range * 0.5f, distance);
                 if (InsideShip(point) || InsideShip(point + streak)) alpha = 0f;
 
@@ -86,6 +93,7 @@ namespace SpaceGame
 
             mesh.vertices = vertices;
             mesh.colors = colors;
+            mesh.bounds = new Bounds(center, Vector3.one * (range * 4f));
         }
 
         float Wrap(float value) => Mathf.Repeat(value + range, range * 2f) - range;

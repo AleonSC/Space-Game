@@ -87,7 +87,7 @@ namespace SpaceGame
                 ("armchair", -1.5f, 1.14f, 180f), ("tallplant", -1.68f, -1.3f, 0f));
             RoomData quarters = plan.Add(RoomKind.Room, 0, 1, RoomPreset.Find("Empty room"));
             quarters.name = "Quarters";
-            Furnish(quarters, ("bunks", -1.5f, 0f, 90f), ("galley", 1.62f, -0.85f, -90f), ("fridge", 1.62f, 0.95f, -90f));
+            Furnish(quarters, ("bunks", -1.5f, 0f, 90f), ("drone", 1.36f, -0.6f, -90f), ("fridge", 1.62f, 0.95f, -90f));
             plan.Add(RoomKind.Room, 0, 2, RoomPreset.Find("Engine room")).gear = true;
             plan.Add(RoomKind.Airlock, -1, 0);
             foreach (int side in new[] { -1, 1 })

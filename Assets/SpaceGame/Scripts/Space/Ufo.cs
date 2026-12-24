@@ -17,6 +17,7 @@ namespace SpaceGame
         public PlayerController player;
         public PilotSeat seat;
         public Spacewalk spacewalk;
+        public Drone drone;
         public Camera view;
         public Hud hud;
         [Tooltip("Hidden between visits.")]
@@ -40,6 +41,8 @@ namespace SpaceGame
         [Tooltip("Flees when the ship comes at it faster than this.")]
         public float scareSpeed = 200f;
         public float radius = 20f;
+        [Tooltip("Flees when the drone gets closer than this.")]
+        public float shyOfDrone = 60f;
 
         State state;
         float timer, hopTimer;
@@ -155,7 +158,7 @@ namespace SpaceGame
         {
             get
             {
-                if (!CanFollow) return true;
+                if (!CanFollow || drone.Out && (drone.transform.position - transform.position).magnitude < shyOfDrone) return true;
                 Vector3 toUfo = position - ship.Position;
                 return toUfo.magnitude < passDistance * 0.6f || Vector3.Dot(ship.Velocity, toUfo.normalized) > scareSpeed;
             }
@@ -177,7 +180,7 @@ namespace SpaceGame
         bool TryFindSpot(out Vector3 found)
         {
             Transform eye = view.transform;
-            bool outside = spacewalk.Active || player.Outside;
+            bool outside = spacewalk.Active || player.Outside || drone.Controlled;
             bool walking = !outside && !seat.Occupied;
             Quaternion look = walking ? Quaternion.LookRotation(ViewThroughWindow(eye)) : eye.rotation;
 

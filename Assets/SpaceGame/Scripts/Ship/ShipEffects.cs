@@ -16,6 +16,7 @@ namespace SpaceGame
         public CameraRig cameraRig;
         public PlayerController player;
         public Spacewalk spacewalk;
+        public Drone drone;
         [Tooltip("What a nozzle looks like at full power.")]
         public Material nozzleMaterial;
         [NonSerialized] public ShipEngine[] engines = new ShipEngine[0];
@@ -64,7 +65,7 @@ namespace SpaceGame
                 engine.exhaust.transform.localScale = new Vector3(1f, 1f, Mathf.Max(0.05f, power * flicker));
             }
 
-            bool silent = engines.Length == 0 || spacewalk.Active || player.Outside; // no sound in vacuum
+            bool silent = engines.Length == 0 || spacewalk.Active || player.Outside || drone.Controlled; // no sound in vacuum
             engineLoop.volume = silent ? 0f : 0.08f + 0.3f * power;
             engineLoop.pitch = 0.75f + 0.45f * power;
             if (ship.Boosting) cameraRig.Tremble(0.4f);

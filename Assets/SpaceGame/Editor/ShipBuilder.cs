@@ -72,6 +72,7 @@ namespace SpaceGame.EditorTools
             BuildCockpit();
             BuildAirlock();
             BuildLandingGear();
+            BuildDrone();
             Effects();
             Views();
             Tether(cockpit.root, "Nose", new Vector3(0f, 0.69f, 6.9f), new Vector3(0f, 1.1f, 0.28f));
@@ -265,6 +266,7 @@ namespace SpaceGame.EditorTools
             effects.cameraRig = cameraRig;
             effects.spacewalk = player.GetComponent<Spacewalk>();
             effects.player = player.GetComponent<PlayerController>();
+            effects.drone = Drone;
             effects.nozzleMaterial = assets.engineGlow;
             effects.engineLoop = Sound(ship, "Audio/engine_loop.wav", 0.1f, 0f);
             effects.engineLoop.loop = true;

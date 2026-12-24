@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "9";
+        const string Version = "10";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -93,7 +93,11 @@ namespace SpaceGame.EditorTools
             ship.Flight.space = space.Space;
             space.Space.ship = ship.Flight;
             space.Space.view = rig.cameraTransform;
-            foreach (Beacon beacon in space.Beacons) beacon.player = player;
+            foreach (Beacon beacon in space.Beacons)
+            {
+                beacon.player = player;
+                beacon.drone = ship.Drone;
+            }
             controller.space = space.Space;
             controller.ship = ship.Flight;
 
@@ -103,6 +107,7 @@ namespace SpaceGame.EditorTools
             dust.ship = ship.Flight;
             dust.blackHole = space.Hole;
             dust.tesseract = space.Tesseract;
+            dust.drone = ship.Drone;
 
             Hud hud = HudBuilder.Build();
             var game = new GameObject("Game", typeof(GameSession));
@@ -116,6 +121,7 @@ namespace SpaceGame.EditorTools
             mission.recoverSound.volume = 0.6f;
             ship.Display.mission = mission;
             ship.Airlock.hud = hud;
+            ship.Drone.hud = hud;
             ship.Warp.space = space.Space;
             ship.Warp.blackHole = space.Hole;
             ship.Warp.mission = mission;
@@ -131,6 +137,7 @@ namespace SpaceGame.EditorTools
             hud.interactor = interactor;
             hud.spacewalk = interactor.spacewalk;
             hud.airlock = ship.Airlock;
+            hud.drone = ship.Drone;
             hud.mission = mission;
             hud.space = space.Space;
             hud.player = controller;
@@ -141,6 +148,7 @@ namespace SpaceGame.EditorTools
             space.Ufo.player = controller;
             space.Ufo.seat = ship.Seat;
             space.Ufo.spacewalk = interactor.spacewalk;
+            space.Ufo.drone = ship.Drone;
             space.Ufo.view = hud.view;
             space.Ufo.hud = hud;
 
