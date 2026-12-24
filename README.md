@@ -194,6 +194,10 @@ The music changes with where you are. To replace it, put mp3, ogg or wav files i
   the look on the **Tesseract** material.
 - Music: how loud it is and how fast it changes on the **Game** object (`Music`).
 - New furniture: `Editor/ShipBuilder.Furniture.cs`.
+- Models made in Blender: `Models/*.fbx`. Edit one in Blender, export it over the old file (Apply Scalings: **FBX All**, Apply Transform: on)
+  and choose **Space Game > Rebuild Scene**. The names of its materials are those in `Generated/Materials`; **Fabric** and **Accent** change with the chosen colour.
+  `Blender/decor.py` made them: `blender --background --python Blender/decor.py -- bonsai` makes one again, without a name all of them.
+  To add one, put it in `Models` and in the list at the top of `Editor/ShipBuilder.Furniture.cs`.
 - The default ship and the rules for attaching parts: `Scripts/Build/ShipPlan.cs`. Kinds of blocks and colours: `Scripts/Build/Block.cs`.
   The largest size: `BlockGrid.Limits`. Sizes and power of the parts: `Scripts/Build/ShipPart.cs`, their models: `Editor/ShipBuilder.Kit.cs`.
 - `Editor/`: code that models the ship, planets and HUD and builds the scene.

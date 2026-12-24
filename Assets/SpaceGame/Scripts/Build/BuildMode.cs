@@ -218,11 +218,11 @@ namespace SpaceGame
                 }
                 if (last == current) Add(items, tool.label, held == tool);
             }
-            return $"<size=18>{groups}</size>\n{(tools[chosen].paint >= 0 ? $"<size=17>{items}</size>" : items.ToString())}";
+            return $"<size=17>{groups}</size>\n{(tools[chosen].paint >= 0 ? $"<size=17>{items}</size>" : items.ToString())}";
 
             static void Add(StringBuilder text, string word, bool selected)
             {
-                if (text.Length > 0) text.Append("    ");
+                if (text.Length > 0) text.Append("   ");
                 text.Append(selected ? $"<color=#ffb060>{word}</color>" : word);
             }
         }
