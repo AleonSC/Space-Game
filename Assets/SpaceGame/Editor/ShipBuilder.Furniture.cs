@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace SpaceGame.EditorTools
 {
@@ -45,6 +46,10 @@ namespace SpaceGame.EditorTools
             Monitor();
             Servers();
             Treadmill();
+            category = "Engineering";
+            Reactor();
+            CoolantTanks();
+            RepairConsole();
             category = "Plants";
             TallPlant();
             PottedPlant();
@@ -61,6 +66,7 @@ namespace SpaceGame.EditorTools
             Picture();
             WallScreen();
             WallLight();
+            Switch();
             Clock();
             ToolBoard();
             return furniture.ToArray();
@@ -475,6 +481,58 @@ namespace SpaceGame.EditorTools
             Add("treadmill", "Treadmill", mesh, Space(0.78f, 0.18f, 1.6f), Space(-0.39f, 0.39f, 0.18f, 1.36f, -0.8f, -0.52f));
         }
 
+        // ---------------------------------------------------------------- Engineering
+
+        void Reactor()
+        {
+            var mesh = new MeshBuilder();
+            mesh.Cylinder(assets.wallDark, Vector3.zero, new Vector3(0f, 0.4f, 0f), 0.5f, 0.42f, 28);
+            mesh.Cylinder(assets.wallDark, new Vector3(0f, 1.8f, 0f), new Vector3(0f, 2.25f, 0f), 0.42f, 0.5f, 28);
+            mesh.Cylinder(assets.trim, new Vector3(0f, 2.25f, 0f), new Vector3(0f, 2.39f, 0f), 0.16f, 0.16f, 16);
+            mesh.Cylinder(assets.reactor, new Vector3(0f, 0.4f, 0f), new Vector3(0f, 1.8f, 0f), 0.24f, 0.24f, 24, false);
+            for (int i = 0; i < 4; i++)
+            {
+                mesh.Torus(assets.trim, new Vector3(0f, 0.56f + i * 0.36f, 0f), Vector3.up, 0.33f, 0.04f, 32, 8);
+                Vector3 offset = Quaternion.Euler(0f, 45f + i * 90f, 0f) * Vector3.forward * 0.41f;
+                mesh.Cylinder(assets.accent, offset + Vector3.up * 0.35f, offset + Vector3.up * 1.85f, 0.028f, 0.028f, 8);
+            }
+            Fitting fitting = Add("reactor", "Reactor", mesh, Space(1f, 2.25f, 1f));
+            PointLight(fitting.transform, "Light", new Vector3(0f, 1.1f, 0.75f), new Color(0.3f, 0.85f, 1f), 1.2f, 4.5f);
+        }
+
+        void CoolantTanks()
+        {
+            var mesh = new MeshBuilder();
+            mesh.Box(assets.wallDark, new Vector3(0f, 0.06f, 0f), new Vector3(1.3f, 0.12f, 0.6f), 0.02f);
+            foreach (float x in new[] { -0.32f, 0.32f })
+            {
+                mesh.Cylinder(assets.fabric, new Vector3(x, 0.12f, 0f), new Vector3(x, 1.75f, 0f), 0.28f, 0.28f, 24);
+                mesh.Cylinder(assets.wall, new Vector3(x, 1.75f, 0f), new Vector3(x, 1.86f, 0f), 0.28f, 0.17f, 24);
+                foreach (float y in new[] { 0.5f, 1.4f })
+                    mesh.Torus(assets.accent, new Vector3(x, y, 0f), Vector3.up, 0.283f, 0.018f, 28, 6);
+                mesh.Cylinder(assets.trim, new Vector3(x, 1.86f, 0f), new Vector3(x, 2.05f, 0f), 0.04f, 0.04f, 10);
+            }
+            mesh.Cylinder(assets.trim, new Vector3(-0.36f, 2.05f, 0f), new Vector3(0.36f, 2.05f, 0f), 0.045f, 0.045f, 10);
+            Add("tanks", "Coolant tanks", mesh, Space(1.3f, 2.1f, 0.6f));
+        }
+
+        void RepairConsole()
+        {
+            var mesh = new MeshBuilder();
+            mesh.Box(assets.wallDark, new Vector3(0f, 0.5f, 0f), new Vector3(1.04f, 1f, 0.56f), 0.02f);
+            mesh.Box(assets.console, new Vector3(0f, 1.03f, 0f), new Vector3(1.1f, 0.07f, 0.64f), 0.02f);
+            mesh.Box(assets.console, new Vector3(0f, 1.42f, -0.22f), new Vector3(0.95f, 0.6f, 0.06f), 0.015f);
+            mesh.Box(assets.screen, new Vector3(0f, 1.42f, -0.185f), new Vector3(0.86f, 0.52f, 0.01f), 0f);
+            mesh.Box(assets.accent, new Vector3(0f, 1.09f, 0.2f), new Vector3(0.5f, 0.05f, 0.12f), 0.015f);
+            Fitting fitting = Add("repair", "Repair console", mesh, Space(1.1f, 1.72f, 0.64f));
+            Text label = ScreenText(fitting.transform, "Label", new Vector3(0f, 1.42f, -0.175f), Quaternion.Euler(0f, 180f, 0f), new Vector2(0.82f, 0.48f));
+            label.text = "<size=52>DAMAGE CONTROL</size>\nhull repair";
+            label.alignment = TextAnchor.MiddleCenter;
+            var repair = fitting.gameObject.AddComponent<RepairStation>();
+            repair.hull = Hull;
+            repair.sound = Sound(fitting.transform, "Audio/repair.wav", 0.6f, 1f);
+        }
+
         // ---------------------------------------------------------------- Plants
 
         /// <summary>A bunch of leaves that arch outwards from one point.</summary>
@@ -675,6 +733,18 @@ namespace SpaceGame.EditorTools
             mesh.Box(assets.lampGlow, new Vector3(0f, 0f, 0.05f), new Vector3(0.09f, 0.3f, 0.06f), 0.025f);
             Fitting fitting = AddToWall("walllight", "Wall light", mesh, Space(-0.08f, 0.08f, -0.2f, 0.2f, 0f, 0.09f));
             PointLight(fitting.transform, "Light", new Vector3(0f, 0f, 0.25f), LampColor, 0.45f, 2.6f);
+        }
+
+        void Switch()
+        {
+            var mesh = new MeshBuilder();
+            mesh.Box(assets.accent, new Vector3(0f, 0f, 0.012f), new Vector3(0.18f, 0.26f, 0.024f), 0.008f);
+            mesh.Box(assets.console, new Vector3(0f, 0f, 0.026f), new Vector3(0.14f, 0.2f, 0.02f), 0.006f);
+            mesh.Box(assets.lampGlow, new Vector3(0f, 0.03f, 0.038f), new Vector3(0.06f, 0.07f, 0.01f), 0f);
+            Fitting fitting = AddToWall("lightswitch", "Light switch", mesh, Space(-0.1f, 0.1f, -0.14f, 0.14f, 0f, 0.05f));
+            var control = fitting.gameObject.AddComponent<LightSwitch>();
+            control.structure = Structure;
+            control.sound = Sound(fitting.transform, "Audio/click.wav", 0.5f, 1f);
         }
 
         void Clock()

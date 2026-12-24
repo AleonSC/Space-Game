@@ -11,8 +11,8 @@ namespace SpaceGame
         public Renderer[] strips;
         public Light[] lights;
         public Transform fittings;
-        [Tooltip("Rooms of the original ship only: what closes the gap to an added room, in the order of WallKind.")]
-        public GameObject[] seam;
+        [Tooltip("The cockpit only: what its back wall can be, in the order of WallKind.")]
+        public GameObject[] backs;
 
         Material[][] original;
         float[] fullIntensity;
@@ -37,11 +37,9 @@ namespace SpaceGame
             foreach (Renderer strip in strips) strip.SetPropertyBlock(block);
         }
 
-        /// <param name="kind">Null when no rooms were added there.</param>
-        public void ShowSeam(WallKind? kind)
+        public void ShowBack(WallKind kind)
         {
-            for (int i = 0; i < seam.Length; i++)
-                if (seam[i] != null) seam[i].SetActive(kind == (WallKind)i);
+            for (int i = 0; i < backs.Length; i++) backs[i].SetActive(kind == (WallKind)i);
         }
 
         void Remember()

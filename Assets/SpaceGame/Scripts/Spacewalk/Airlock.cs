@@ -24,7 +24,9 @@ namespace SpaceGame
         public AudioSource hiss;
         public float cycleSeconds = 3f;
 
-        [Header("Chamber, in ship space")]
+        [Header("Chamber")]
+        [Tooltip("The whole module, which moves with the layout of the ship. The rest is relative to it.")]
+        public Transform module;
         public Vector3 chamberCenter;
         public Vector3 chamberSize;
 
@@ -41,12 +43,15 @@ namespace SpaceGame
         State state;
         float cycleTime;
 
+        /// <summary>Not in the middle of something, and the hatch is closed.</summary>
+        public bool Idle => state == State.Pressurised;
+
         /// <summary>The player is far enough inside for both doors to close.</summary>
         public bool PlayerInChamber
         {
             get
             {
-                Vector3 offset = ship.transform.InverseTransformPoint(spacewalk.player.head.position) - chamberCenter;
+                Vector3 offset = module.InverseTransformPoint(spacewalk.player.head.position) - chamberCenter;
                 return Mathf.Abs(offset.x) < chamberSize.x * 0.5f && Mathf.Abs(offset.y) < chamberSize.y * 0.5f &&
                        Mathf.Abs(offset.z) < chamberSize.z * 0.5f;
             }
@@ -128,8 +133,7 @@ namespace SpaceGame
             }
             else
             {
-                Vector3 position = Player.transform.position;
-                StepInside(new Vector3(position.x, 0f, position.z));
+                StepInside(module.InverseTransformPoint(Player.transform.position));
             }
         }
 
@@ -140,6 +144,7 @@ namespace SpaceGame
             hud.ShowMessage(cause + "The ship reeled you back in.", 7f);
         }
 
+        /// <param name="feet">Relative to the module.</param>
         void StepInside(Vector3 feet)
         {
             // Clear of the walls, for a body wider than the suit was
@@ -147,6 +152,7 @@ namespace SpaceGame
             feet.x = Mathf.Clamp(feet.x, chamberCenter.x - reach.x, chamberCenter.x + reach.x);
             feet.y = 0.02f;
             feet.z = Mathf.Clamp(feet.z, chamberCenter.z - reach.z, chamberCenter.z + reach.z);
+            feet = module.TransformPoint(feet);
             SetState(State.Pressurised);
             if (spacewalk.Active)
             {

@@ -1,12 +1,12 @@
 # Space Game
 
-First-person space game for Unity **6000.7.1f1** (URP). Walk around a small ship, sit in the cockpit and fly it.
-Recover the five survey beacons; if the hull gets damaged, repair it in the engine room.
+First-person space game for Unity **6000.7.1f1** (URP). You start with nothing but a cockpit. Press **B** and build
+the ship behind it: rooms, windows, engines, landing gear, an airlock. Then fly it, and walk around in it on the way.
+Recover the five survey beacons; if the hull gets damaged, repair it at the repair console in an engine room.
 Three planets orbit a sun, and the sun orbits a huge black hole. The warp drive (**R**) takes you there; press **G** to land.
-Stop the ship and use the airlock, on the left of the cabin, to go outside: floating in space, or down the ramp after a landing.
+Stop the ship and use the airlock to go outside: floating in space, or down the ramp after a landing.
 Now and then a UFO flies by and watches you from a distance.
 Get too close to the black hole and you fall in, to whatever is inside.
-Press **B** to add rooms to the ship and furnish it the way you like.
 
 ## Open it
 
@@ -52,17 +52,30 @@ A gamepad works too.
 
 Beacons Charlie, Delta and Echo are on the planets, under a beam of light. Walk or fly up to them.
 
-### Building
+### Building the ship
 
-| Press B, then | | Deck plan (Tab) | |
+Press **B** in the cockpit for the deck plan. In a room, **B** is for furniture and windows, and **Tab** opens the deck plan.
+
+| Deck plan | | In a room | |
 |---|---|---|---|
-| Mouse wheel, Q / E | Choose furniture | Mouse or WASD | Point at a place |
-| Click | Place, move, change a wall | Mouse wheel | Choose the kind of room |
-| R / C / X | Turn / colour / remove | Click | Build the room on a **+** |
-| Z | Undo | X / Z | Remove a room / undo |
+| Mouse wheel | Choose a part | Mouse wheel, Q / E | Choose furniture |
+| Mouse or WASD | Point at a place | Click | Place, move, change a wall |
+| Click | Build it on a green place | R / C / X | Turn / colour / remove |
+| X / Z | Remove / undo | Z | Undo |
+| Q / E | Turn the ship | | |
+| N | Start over with just the cockpit. Again: a ready-made ship | | |
 
-- Up to 56 rooms: 8 behind each other, and 3 to each side of those.
-- Click walls between rooms for a door, an open passage or no way through, and outer walls for a window.
+| Part | | Goes |
+|---|---|---|
+| Engine | Without one the ship can't fly. One moves 4 rooms at full speed. | Behind or beside a room, with nothing behind it |
+| Landing gear | Without it the ship can't land. | Under a room or the cockpit |
+| Airlock | The only way outside. There is one; building it again moves it. | Left or right of a room |
+| Wing | Only for looks | Left or right of a room |
+| Rooms | Empty or furnished. Up to 84: 12 behind each other, and 3 to each side of those. | Behind the cockpit or next to a room |
+
+- Click on a room in the middle of the plan to put another one in front of it. The rest of the ship moves back.
+- In a room, click an outer wall for a window, a big window or none, the ceiling for a skylight, and the floor for a glass floor.
+- Click walls between rooms for a door, an open passage or no way through.
   To close an open passage again, look at its edge.
 - Look at a wall, the floor or the ceiling and press C for other colours and light.
 - The ship is saved by itself, in `ship.json` in Unity's save folder. **Space Game > Delete Saved Ship** starts over.
@@ -110,6 +123,7 @@ Beacons, hull and rooms stay as they were.
 - Tesseract: speed and light on **Universe > Tesseract** (its menu has **Enter Now** for testing while playing),
   the look on the **Tesseract** material.
 - New furniture: `Editor/ShipBuilder.Furniture.cs`. Kinds of rooms: `Scripts/Build/RoomPreset.cs`.
+- The ready-made ship and the rules for attaching parts: `Scripts/Build/ShipPlan.cs`. The parts themselves: `Editor/ShipBuilder.Kit.cs` and `Editor/ShipBuilder.Outside.cs`.
 - `Editor/`: code that models the ship, planets and HUD and builds the scene.
 - **Space Game > Rebuild Scene** runs that code again. It overwrites manual edits to `Main.unity`.
 

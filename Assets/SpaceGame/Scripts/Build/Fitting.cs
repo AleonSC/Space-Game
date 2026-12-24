@@ -47,6 +47,7 @@ namespace SpaceGame
         {
             foreach (Collider part in GetComponentsInChildren<Collider>()) part.enabled = false;
             foreach (Light part in GetComponentsInChildren<Light>()) part.enabled = false;
+            foreach (Canvas part in GetComponentsInChildren<Canvas>()) part.enabled = false;
         }
 
         public void SetMaterial(Material material)

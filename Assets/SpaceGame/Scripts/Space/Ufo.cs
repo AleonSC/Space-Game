@@ -187,11 +187,19 @@ namespace SpaceGame
                 Vector2 angles = Random.insideUnitCircle * (walking ? 3f + i * 0.5f : 12f + i * 5f);
                 Vector3 direction = look * Quaternion.Euler(angles.y, angles.x, 0f) * Vector3.forward;
                 found = ship.Rotation * (eye.position + direction * Pick(watchDistance));
-                bool hidden = outside && Physics.Raycast(new Ray(eye.position, direction), out _, 30f,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-                if (!hidden && IsClear(ship.Position, ship.Position + found)) return true;
+                if (!(outside && IsBehindShip(eye, direction)) && IsClear(ship.Position, ship.Position + found)) return true;
             }
             found = default;
+            return false;
+        }
+
+        /// <summary>With some room around it, because it never hovers quite still.</summary>
+        static bool IsBehindShip(Transform eye, Vector3 direction)
+        {
+            const float margin = 0.06f;
+            foreach (Vector3 aside in new[] { Vector3.zero, eye.up, -eye.up, eye.right, -eye.right })
+                if (Physics.Raycast(new Ray(eye.position, direction + aside * margin), out _, 30f,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return true;
             return false;
         }
 

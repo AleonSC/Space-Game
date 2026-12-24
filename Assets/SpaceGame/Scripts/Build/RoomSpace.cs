@@ -61,47 +61,23 @@ namespace SpaceGame
         {
             this.room = room;
             this.kit = kit;
-            switch (room.kind)
+            if (room.kind == RoomKind.Cockpit)
             {
-                case RoomKind.Cockpit:
-                    min = new Vector3(-1.7f, 0f, 2.12f);
-                    max = new Vector3(1.7f, 2.3f, 5f);
-                    break;
-                case RoomKind.FrontCabin:
-                    min = new Vector3(-1.4f, 0f, ShipPlan.SplitZ);
-                    max = new Vector3(2f, 2.3f, 1.88f);
-                    Keep(-1.4f, -0.6f, 0f, 2.3f, 0.2f, 1.6f, BlockKind.Passage); // airlock
-                    Keep(-0.62f, 0.62f, 0f, 2.1f, 1.1f, 1.88f, BlockKind.Passage);
-                    LengthwiseWall(plan, Side.Back);
-                    Enter(Side.Left, -1.4f, -0.5f, 0.6f, 1.2f);
-                    Enter(Side.Front, -0.3f, 0.3f, 1.3f, 1.88f);
-                    break;
-                case RoomKind.RearCabin:
-                    min = new Vector3(-2f, 0f, -4.88f);
-                    max = new Vector3(2f, 2.3f, ShipPlan.SplitZ);
-                    Keep(-0.62f, 0.62f, 0f, 2.1f, -4.88f, -4.1f, BlockKind.Passage);
-                    Keep(0.65f, 1f, 1.05f, 1.45f, -4.88f, -4.7f, BlockKind.WallItemsOnly); // light switch
-                    foreach (float x in new[] { -2f, 2f }) Keep(x - 0.1f, x + 0.1f, 0.9f, 1.85f, -2.3f, -0.4f, BlockKind.WallItemsOnly);
-                    LengthwiseWall(plan, Side.Front);
-                    Enter(Side.Back, -0.3f, 0.3f, -4.88f, -4.3f);
-                    break;
-                case RoomKind.EngineRoom:
-                    min = new Vector3(-2f, 0f, -8.6f);
-                    max = new Vector3(2f, 2.3f, -5.12f);
-                    Keep(-0.62f, 0.62f, 0f, 2.1f, -5.9f, -5.12f, BlockKind.Passage);
-                    Keep(-0.66f, 0.66f, 0f, 2.3f, -8.01f, -6.69f); // reactor
-                    Keep(-2f, -1.25f, 0f, 2.3f, -7.55f, -5.4f);    // tanks
-                    Keep(0.75f, 2f, 0f, 2f, -6.7f, -5.5f);         // repair console
-                    break;
-                default:
-                    min = new Vector3(-2f, 0f, 0f);
-                    max = new Vector3(2f, 2.3f, 0f);
-                    SideWall(plan, Side.Left);
-                    SideWall(plan, Side.Right);
-                    LengthwiseWall(plan, Side.Front);
-                    LengthwiseWall(plan, Side.Back);
-                    break;
+                bool passage = plan.Wall(room, Side.Back) is WallKind.Door or WallKind.Open;
+                min = new Vector3(-1.7f, 0f, ShipPlan.CockpitRear + (passage ? 0.12f : 0.2f));
+                max = new Vector3(1.7f, 2.3f, 5f);
+                Keep(-0.4f, 0.4f, 0f, 1.4f, 3.25f, 4.1f);   // seat
+                Keep(-1.3f, 1.3f, 0f, 1f, 4.6f, 5f);        // dashboard
+                Keep(-1.7f, -0.95f, 0f, 0.7f, 3.1f, 4.8f);  // consoles
+                Keep(0.95f, 1.7f, 0f, 0.7f, 3.1f, 4.8f);
+                return;
             }
+            min = new Vector3(-2f, 0f, 0f);
+            max = new Vector3(2f, 2.3f, 0f);
+            SideWall(plan, Side.Left);
+            SideWall(plan, Side.Right);
+            LengthwiseWall(plan, Side.Front);
+            LengthwiseWall(plan, Side.Back);
         }
 
         void Keep(float x0, float x1, float y0, float y1, float z0, float z1, BlockKind kind = BlockKind.Solid) =>
@@ -116,6 +92,7 @@ namespace SpaceGame
             switch (plan.Wall(room, side))
             {
                 case WallKind.Window: Keep(x - 0.1f, x + 0.1f, 0.9f, 1.85f, -1.35f, 1.35f, BlockKind.WallItemsOnly); break;
+                case WallKind.Panorama: Keep(x - 0.1f, x + 0.1f, 0.4f, 2.3f, -1.7f, 1.7f, BlockKind.WallItemsOnly); break;
                 case WallKind.Door: KeepBeside(0.8f, 0.72f); break;
                 case WallKind.Open: KeepBeside(0.45f, 1.46f); break;
             }
@@ -133,13 +110,11 @@ namespace SpaceGame
             bool front = side == Side.Front;
             WallKind kind = plan.Wall(room, side);
             RoomData next = plan.Neighbour(room, side);
-            float edge = room.kind == RoomKind.Added ? (front ? 1f : -1f) * ShipPlan.RoomLength * 0.5f : ShipPlan.SplitZ;
+            float edge = (front ? 1f : -1f) * ShipPlan.RoomLength * 0.5f;
             float thickness = next == null ? 0.25f : kind == WallKind.Open ? 0f : 0.12f;
             float z = edge - (front ? thickness : -thickness);
             if (front) max.z = z;
             else min.z = z;
-            // The airlock sticks out a little behind the front cabin.
-            if (front && kind == WallKind.Open && next.kind == RoomKind.FrontCabin) Keep(-2f, -1.4f, 0f, 2.3f, z - 0.12f, z);
 
             float wayIn = kind == WallKind.Door ? 0.3f : 2f;
             if (next != null) Enter(side, -wayIn, wayIn, front ? z - 0.6f : z, front ? z : z + 0.6f);
@@ -148,6 +123,8 @@ namespace SpaceGame
                 Keep(-0.62f, 0.62f, 0f, 2.1f, front ? z - 0.8f : z, front ? z : z + 0.8f, BlockKind.Passage);
             else if (kind == WallKind.Window)
                 Keep(-1.3f, 1.3f, 0.7f, 2f, z - 0.1f, z + 0.1f, BlockKind.WallItemsOnly);
+            else if (kind == WallKind.Panorama)
+                Keep(-1.7f, 1.7f, 0.3f, 2.2f, z - 0.1f, z + 0.1f, BlockKind.WallItemsOnly);
             else if (kind == WallKind.Open)
                 Keep(min.x, max.x, 0f, 2.3f, z - 0.05f, z + 0.05f, BlockKind.WallItemsOnly);
         }
@@ -563,6 +540,13 @@ namespace SpaceGame
             return behind.z > 0f ? Side.Front : Side.Back;
         }
 
+        /// <summary>How far the back of a piece of furniture is from the wall behind it.</summary>
+        float GapBehind(Fitting type, Vector3 position, float turn, Side wall)
+        {
+            Vector3 against = position - Quaternion.Euler(0f, turn, 0f) * Vector3.forward * 9f;
+            return Vector3.Distance(Clamp(type, against, turn, wall), Clamp(type, position, turn, wall));
+        }
+
         /// <summary>Moves a piece of furniture to the nearest free place. False if there is none.</summary>
         /// <param name="counts">What is already where it should be.</param>
         /// <param name="keepWalkable">Only where it does not block the way.</param>
@@ -577,8 +561,12 @@ namespace SpaceGame
             List<FittingData> load = OnTopOf(fitting);
             bool Counts(FittingData other) => other != fitting && counts(other) && !load.Contains(other);
 
-            void Try(Vector3 place, float facing, float penalty)
+            // What stood against a wall looks lost in the middle of the room.
+            bool atWall = type.mount == Mount.Floor && !type.small && GapBehind(type, fitting.position, fitting.turn, WallBehind(fitting)) < 0.3f;
+
+            void Try(Vector3 place, float facing, Side wall, float penalty)
             {
+                if (atWall && GapBehind(type, place, facing, wall) > 0.3f) penalty += 3f;
                 if (Fits(type, place, facing, Counts)) places.Add(((place - fitting.position).magnitude + penalty, place, facing));
             }
 
@@ -590,10 +578,10 @@ namespace SpaceGame
                 bool same = Mathf.Abs(Mathf.DeltaAngle(facing, fitting.turn)) < 1f;
                 Vector3 start = fitting.position;
                 if (type.mount != Mount.Wall && !type.small) start.y = 0f;
-                if (same) Try(Clamp(type, start, facing, wall), facing, 0f);
+                if (same) Try(Clamp(type, start, facing, wall), facing, wall, 0f);
                 for (float x = min.x; x <= max.x; x += step)
                     for (float z = min.z; z <= max.z; z += step)
-                        Try(Clamp(type, new Vector3(x, type.mount == Mount.Wall ? start.y : 0f, z), facing, wall), facing, same ? 0f : 0.7f);
+                        Try(Clamp(type, new Vector3(x, type.mount == Mount.Wall ? start.y : 0f, z), facing, wall), facing, wall, same ? 0f : 0.7f);
             }
             places.Sort((a, b) => a.score.CompareTo(b.score));
 

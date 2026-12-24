@@ -21,8 +21,9 @@ namespace SpaceGame
         public Mission mission;
         public Hud hud;
         public CameraRig cameraRig;
-        public LandingLeg[] legs;
         public Light[] lamps;
+        [Tooltip("Stays above the last legs.")]
+        public Transform bellyLamp;
         public AudioSource servo, touchdown;
 
         [Tooltip("Can start to land from this high above the ground (m).")]
@@ -35,10 +36,12 @@ namespace SpaceGame
         [Tooltip("Degrees per second.")]
         public float levelSpeed = 40f;
 
-        [Header("What has to fit on the ground, in ship space (m)")]
-        [Tooltip("The left side leaves room for the ramp.")]
-        public float left = -14f;
-        public float right = 8f, rear = -10.5f, front = 6.5f;
+        [Tooltip("The size of the place for the ramp, from the hatch (m).")]
+        public Vector2 rampSpace = new Vector2(10.5f, 2.6f);
+
+        /// <summary>There are none without landing gear.</summary>
+        [NonSerialized] public LandingLeg[] legs = new LandingLeg[0];
+        readonly List<Rect> footprint = new List<Rect>(); // what has to fit on the ground, in ship space
 
         State state;
         Planet planet;
@@ -51,10 +54,26 @@ namespace SpaceGame
         /// <summary>The ship is landing, landed or taking off, and flies by itself.</summary>
         public bool Active => state != State.Flying;
         public bool Landed => state == State.Landed;
+        public bool Installed => legs.Length > 0;
         /// <summary>The planet the ship stands on.</summary>
         public Planet Planet => planet;
 
         void Awake() => ShowLamps(false);
+
+        /// <summary>Called when the parts of the ship have changed.</summary>
+        /// <param name="airlock">Its hatch is on its left. Null if there is none.</param>
+        public void Fit(Rect outline, Transform airlock)
+        {
+            footprint.Clear();
+            footprint.Add(outline);
+            if (airlock != null)
+            {
+                Vector3 door = airlock.localPosition, outward = airlock.localRotation * Vector3.left;
+                var middle = new Vector2(door.x + outward.x * (ShipPlan.RoomWidth * 0.5f + rampSpace.x * 0.5f), door.z);
+                footprint.Add(new Rect(middle - rampSpace * 0.5f, rampSpace));
+            }
+            if (Landed) Settle();
+        }
 
         /// <summary>Lands, stops landing, or takes off.</summary>
         public void Toggle()
@@ -79,7 +98,8 @@ namespace SpaceGame
         {
             string problem =
                 ship.tesseract.Inside || ship.Caught ? "There is no ground here." :
-                !ship.EnginesOnline ? "The engines are offline. Repair them in the engine room." :
+                !Installed ? "The ship has no landing gear. Press F to stand up, then B to build it." :
+                !ship.EnginesOnline ? ship.EngineProblem :
                 space.Altitude(ship.Position) > highest ? $"Too high to land. Get closer than {Hud.FormatDistance(highest)} to a planet." : null;
             if (problem != null)
             {
@@ -110,7 +130,7 @@ namespace SpaceGame
         {
             if (!ship.EnginesOnline)
             {
-                hud.ShowMessage("The engines are offline. Repair them in the engine room.", 4f);
+                hud.ShowMessage(ship.EngineProblem, 4f);
                 return;
             }
             state = State.TakingOff;
@@ -182,7 +202,7 @@ namespace SpaceGame
                 var nav = beacon.GetComponent<NavPoint>();
                 if (!beacon.isActiveAndEnabled || nav.Body != planet.Body) continue;
                 Vector3d gap = nav.FromBody - direction * (planet.Body.radius + highestGround);
-                if (gap.magnitude < 22f + ship.AddedLength + ship.AddedWidth) return float.MaxValue;
+                if (gap.magnitude < 12f + ship.Reach) return float.MaxValue;
             }
             return highestGround - lowest;
         }
@@ -191,12 +211,16 @@ namespace SpaceGame
         IEnumerable<Vector3d> Footprint(Vector3d direction)
         {
             Quaternion level = Level((Vector3)direction);
-            float x0 = Mathf.Min(left, -right - ship.AddedWidth), x1 = right + ship.AddedWidth, z0 = rear - ship.AddedLength;
-            int columns = Mathf.CeilToInt((x1 - x0) / GridStep), rows = Mathf.CeilToInt((front - z0) / GridStep);
-            for (int i = 0; i <= columns; i++)
-                for (int j = 0; j <= rows; j++)
-                    yield return direction * planet.Body.radius +
-                                 level * new Vector3(Mathf.Lerp(x0, x1, (float)i / columns), 0f, Mathf.Lerp(z0, front, (float)j / rows));
+            foreach (Rect area in footprint)
+            {
+                int columns = Mathf.CeilToInt(area.width / GridStep), rows = Mathf.CeilToInt(area.height / GridStep);
+                for (int i = 0; i <= columns; i++)
+                    for (int j = 0; j <= rows; j++)
+                    {
+                        Vector2 place = Rect.NormalizedToPoint(area, new Vector2((float)i / columns, (float)j / rows));
+                        yield return direction * planet.Body.radius + level * new Vector3(place.x, 0f, place.y);
+                    }
+            }
         }
 
         /// <summary>Upright, with the same heading.</summary>
@@ -301,11 +325,13 @@ namespace SpaceGame
             position = (Vector3)(planet.Body.Center + spot);
             cameraRig.Shake(0.45f);
             touchdown.Play();
-            hud.ShowMessage($"Landed on {planet.Label}. You can go outside through the airlock.", 7f);
+            hud.ShowMessage(hud.airlock.isActiveAndEnabled
+                ? $"Landed on {planet.Label}. You can go outside through the airlock."
+                : $"Landed on {planet.Label}. Build an airlock to go outside.", 7f);
         }
 
         /// <summary>Stands up straight again after the ship has changed its size.</summary>
-        public void Settle()
+        void Settle()
         {
             Vector3d direction = spot.normalized;
             float highestGround = float.MinValue;

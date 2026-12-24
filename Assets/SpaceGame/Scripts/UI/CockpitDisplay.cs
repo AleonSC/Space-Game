@@ -30,7 +30,7 @@ namespace SpaceGame
 
             systems.text =
                 $"HULL {hull.Integrity:0}%\n" +
-                $"ENGINES {(ship.EnginesOnline ? "ONLINE" : "OFFLINE")}\n" +
+                $"ENGINES {(ship.Engines == 0 ? "NONE" : ship.EnginesOnline ? "ONLINE" : "OFFLINE")}\n" +
                 $"BEACONS {mission.Recovered}/{mission.Total}";
         }
     }

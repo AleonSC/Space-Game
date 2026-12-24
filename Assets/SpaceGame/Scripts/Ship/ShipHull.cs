@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SpaceGame
 {
-    /// <summary>Hull integrity. At zero the engines cut out until repairs are made in the engine room.</summary>
+    /// <summary>Hull integrity. At zero the engines cut out until repairs are made at a repair console.</summary>
     public class ShipHull : MonoBehaviour
     {
         public float damagePerSpeed = 0.35f;

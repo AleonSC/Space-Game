@@ -60,7 +60,7 @@ namespace SpaceGame
         static readonly Color Danger = new Color(1f, 0.35f, 0.25f);
 
         const string FootHelp =
-            "WASD  walk\nShift  sprint\nSpace  jump\nF  use\nB  build\nH  hide help";
+            "WASD  walk\nShift  sprint\nSpace  jump\nF  use\nB  build the ship\nH  hide help";
         const string FlightHelp =
             "Mouse  steer\nW / S  throttle\nA / D  strafe\nSpace / Ctrl  up, down\nQ / E  roll\nShift  boost\nR  warp drive\nG  land, take off\nX  all stop\n" +
             "Right mouse  look around\nV  outside view\nT  next target\nF  leave seat\nH  hide help";
@@ -70,9 +70,9 @@ namespace SpaceGame
 
         const string BuildHelp =
             "BUILDING\nMouse wheel  furniture\nQ / E  category\nClick  place, move\nR  turn\nC  colour, paint\nX  remove\nZ  undo\n" +
-            "Tab  deck plan, add rooms\nB  done\nH  hide help";
+            "Tab  deck plan, build the ship\nB  done\nH  hide help";
         const string PlanHelp =
-            "DECK PLAN\nMouse / WASD  choose a place\nMouse wheel  kind of room\nClick  build the room\nX  remove a room\nZ  undo\nTab  back";
+            "Mouse wheel  choose a part\nMouse / WASD  choose a place\nClick  build\nX  remove\nZ  undo\nQ / E  turn the ship\nN  new ship\nTab  inside, to furnish\nB  done";
 
         const string SuitHelp =
             "WASD  thrust\nSpace / Ctrl  up, down\nMouse  look\nQ / E  roll\nX  brake\nR  reel in, no fuel\nF  clip on, use\nH  hide help";
@@ -113,7 +113,7 @@ namespace SpaceGame
 
             Interactable usable = interactor.Current;
             prompt.text = decorating ? building.Prompt : usable != null ? $"[F]  {usable.Prompt}" : flying ? FlightPrompt() : "";
-            beaconCount.text = $"BEACONS  {mission.Recovered}/{mission.Total}";
+            beaconCount.text = planning ? "" : $"BEACONS  {mission.Recovered}/{mission.Total}";
 
             messageTime -= Time.deltaTime;
             message.canvasRenderer.SetAlpha(Mathf.Clamp01(messageTime));
@@ -162,7 +162,7 @@ namespace SpaceGame
             if (tesseract.Inside || ship.Caught || !ship.EnginesOnline) return "";
             if (ship.gear.Landed) return "[G]  Take off";
             if (ship.gear.Active) return "";
-            if (!ship.warp.Fast && space.Altitude(ship.Position) < ship.gear.highest) return "[G]  Land";
+            if (ship.gear.Installed && !ship.warp.Fast && space.Altitude(ship.Position) < ship.gear.highest) return "[G]  Land";
             if (ship.warp.Engaged) explainedWarp = true;
             bool far = mission.Target != null && mission.Target.Distance > VeryFar;
             return far && !explainedWarp ? "[R]  Warp drive" : "";
@@ -182,7 +182,8 @@ namespace SpaceGame
             speed.text =
                 ship.Caught && tesseract.Arriving > 0f ? "falling in" :
                 ship.Caught ? $"{FormatSpeed(ship.Speed)}\n{(blackHole.Gas > 0.35f ? "inside the disc" : blackHole.Opening > 0.6f ? "caught in orbit" : "falling in")}" :
-                !ship.EnginesOnline ? "ENGINES OFFLINE\nrepair in the engine room" :
+                ship.Engines == 0 ? "NO ENGINE\npress F, then B to build one" :
+                !ship.EnginesOnline ? "ENGINES OFFLINE\nrepair them at a repair console" :
                 ship.Pull >= 1f ? $"{FormatSpeed(ship.Speed)}\nblack hole pulls at {FormatSpeed(ship.Pull)}" : FormatSpeed(ship.Speed) + Place();
             speed.color = ship.EnginesOnline && ship.Pull < blackHole.pullSpeed * 0.3f ? Normal : Danger;
 

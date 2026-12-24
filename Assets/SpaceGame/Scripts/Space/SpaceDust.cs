@@ -11,7 +11,8 @@ namespace SpaceGame
         public Tesseract tesseract;
         public int count = 350;
         public float range = 70f;
-        public float clearRadius = 9f;
+        [Tooltip("Around the ship (m).")]
+        public float clearance = 3f;
         public float streakSeconds = 0.035f;
         [Tooltip("Longer ones would reach through the ship.")]
         public float maxStreak = 18f;
@@ -89,8 +90,11 @@ namespace SpaceGame
 
         float Wrap(float value) => Mathf.Repeat(value + range, range * 2f) - range;
 
-        bool InsideShip(Vector3 point) =>
-            Mathf.Abs(point.x) < clearRadius + ship.AddedWidth && Mathf.Abs(point.y) < 4f &&
-            point.z < clearRadius + 3f && point.z > -clearRadius - 3f - ship.AddedLength;
+        bool InsideShip(Vector3 point)
+        {
+            Rect outline = ship.Outline;
+            return Mathf.Abs(point.y) < 4f && point.x > outline.xMin - clearance && point.x < outline.xMax + clearance &&
+                   point.z > outline.yMin - clearance && point.z < outline.yMax + clearance;
+        }
     }
 }

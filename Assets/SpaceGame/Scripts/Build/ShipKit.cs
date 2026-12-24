@@ -39,15 +39,27 @@ namespace SpaceGame
     public class ShipKit : MonoBehaviour
     {
         [Header("Rooms")]
-        [Tooltip("Floor, ceiling, light and the tether spot on the roof.")]
-        public GameObject shell;
+        [Tooltip("Closed, and with a window.")]
+        public GameObject[] floors;
+        [Tooltip("Closed, and with a window. With the light, and a tether spot on the roof.")]
+        public GameObject[] ceilings;
         [Tooltip("The right side of a room, in the order of WallKind.")]
         public GameObject[] sides;
-        [Tooltip("The front of a room with space behind it: closed, and with a window.")]
+        [Tooltip("The front of a room with space behind it, in the order of WallKind. No doors.")]
         public GameObject[] ends;
-        [Tooltip("The front of a room with another room behind it, in the order of WallKind. There is no window.")]
+        [Tooltip("The front of a room with another room behind it, in the order of WallKind. No windows.")]
         public GameObject[] partitions;
         public GameObject door;
+
+        [Header("Attached to rooms")]
+        public ShipEngine engine;
+        [Tooltip("What an engine is attached with to a room in front of it, and to one on its right.")]
+        public GameObject engineMountFront, engineMountSide;
+        [Tooltip("To the left and to the right of a room.")]
+        public GameObject leftWing, rightWing;
+        [Tooltip("Where a leg comes out of the hull.")]
+        public GameObject gearHousing;
+        public LandingLeg leg;
 
         [Header("Furniture")]
         public Fitting[] fittings;
@@ -61,6 +73,8 @@ namespace SpaceGame
         [Header("While building")]
         public Material ghostMaterial;
         public Material blockedMaterial;
+        [Tooltip("The edges of a box of 1 m, to show a place on the ship.")]
+        public Renderer marker;
 
         Dictionary<string, Fitting> byId;
 

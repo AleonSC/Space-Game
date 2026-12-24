@@ -249,10 +249,10 @@ namespace SpaceGame
 
         void Draw()
         {
-            // Added rooms make the ship longer to the back and wider to both sides.
-            Vector3 middle = place + attitude * new Vector3(0f, 1f, -1.5f - ship.AddedLength * 0.5f);
+            Rect outline = ship.Outline;
+            Vector3 middle = place + attitude * new Vector3(outline.center.x, 1f, outline.center.y);
             Vector4 room = middle;
-            room.w = 9f + Mathf.Max(ship.AddedLength * 0.5f, ship.AddedWidth);
+            room.w = 1f + Mathf.Max(outline.width, outline.height) * 0.5f;
 
             // First the lattice starts ahead of the ship. Once the ship is in, it grows on behind it.
             float start = firstLines - Mathf.Max(0f, time - firstLines / arrivalSpeed) * growSpeed;

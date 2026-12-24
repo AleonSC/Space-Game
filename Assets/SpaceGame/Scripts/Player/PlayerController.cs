@@ -152,7 +152,7 @@ namespace SpaceGame
 
             AtLimit = Far(after) > farthest;
             bool blocked = above < 0.3f && climbed > walked * Mathf.Tan(steepest * Mathf.Deg2Rad) + 0.001f ||
-                           height < -deepestWater && height < heightBefore ||
+                           space.Nearest.Shape.HasSea && height < -deepestWater && height < heightBefore ||
                            AtLimit && Far(after) > Far(before);
             if (blocked)
             {

@@ -9,14 +9,13 @@ namespace SpaceGame
         public AudioSource sound;
         [Range(0f, 1f)] public float dimLevel = 0.12f;
 
-        bool dimmed;
+        bool Dimmed => structure.LightLevel < 1f;
 
-        public override string Prompt => dimmed ? "Lights up" : "Dim the lights";
+        public override string Prompt => Dimmed ? "Lights up" : "Dim the lights";
 
         public override void Interact(PlayerController player)
         {
-            dimmed = !dimmed;
-            structure.SetLightLevel(dimmed ? dimLevel : 1f);
+            structure.SetLightLevel(Dimmed ? 1f : dimLevel);
             if (sound != null) sound.Play();
         }
     }

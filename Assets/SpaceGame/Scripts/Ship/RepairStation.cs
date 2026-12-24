@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SpaceGame
 {
-    /// <summary>Engine room console that restores the hull.</summary>
+    /// <summary>A console that restores the hull. The player puts it in a room.</summary>
     public class RepairStation : Interactable
     {
         public ShipHull hull;

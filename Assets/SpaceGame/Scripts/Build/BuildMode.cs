@@ -7,7 +7,7 @@ namespace SpaceGame
 {
     /// <summary>
     /// Lets the player change the room they are looking at: furniture, colours and walls.
-    /// Rooms are added on the <see cref="DeckPlan"/>, which opens from here.
+    /// The ship itself is built on the <see cref="DeckPlan"/>, which opens from here.
     /// </summary>
     [DefaultExecutionOrder(10)] // after the player has moved
     public class BuildMode : MonoBehaviour
@@ -17,6 +17,7 @@ namespace SpaceGame
         public PlayerController player;
         public ShipStructure structure;
         public DeckPlan deckPlan;
+        public Airlock airlock;
         public Hud hud;
         public AudioSource sound;
 
@@ -57,10 +58,16 @@ namespace SpaceGame
 
         ShipKit Kit => structure.kit;
 
+        void Start()
+        {
+            if (structure.Converted) hud.ShowMessage("Your ship is made of parts now. Press B to change it. N there starts a new one from just the cockpit.", 12f);
+            else if (structure.Plan.rooms.Count == 1) hud.ShowMessage("All you have is a cockpit. Press B to build the rest of the ship.", 12f);
+        }
+
         void Update()
         {
             if (GameSession.Paused || Time.deltaTime <= 0f) return;
-            if (!player.ControlEnabled || player.Outside)
+            if (!player.ControlEnabled || !airlock.Idle)
             {
                 if (Active) SetActive(false);
                 return;
@@ -76,13 +83,18 @@ namespace SpaceGame
             else if (GameInput.DeckPlanPressed)
             {
                 EmptyHand();
-                deckPlan.Open(structure.PlayerRoom);
-                player.Busy = true;
+                OpenDeckPlan();
             }
             else
             {
                 Work();
             }
+        }
+
+        void OpenDeckPlan()
+        {
+            deckPlan.Open();
+            player.Busy = true;
         }
 
         void SetActive(bool active)
@@ -91,7 +103,10 @@ namespace SpaceGame
             EmptyHand();
             deckPlan.Close();
             player.Busy = false;
-            if (active) hud.ShowMessage("Scroll to choose furniture. Tab opens the deck plan to add rooms.", 6f);
+            if (!active) return;
+            // There is nothing to furnish in the cockpit.
+            if (structure.PlayerRoom?.kind == RoomKind.Cockpit) OpenDeckPlan();
+            else hud.ShowMessage("Scroll to choose furniture. Tab opens the deck plan to build the ship.", 6f);
         }
 
         void Work()
@@ -100,12 +115,11 @@ namespace SpaceGame
             if (GameInput.UndoPressed)
             {
                 EmptyHand();
-                if (structure.Undo()) sound.Play();
-                else hud.ShowMessage("Nothing to undo", 2f);
+                Tell(structure.Undo());
             }
 
             RoomData here = structure.PlayerRoom;
-            if (here == null)
+            if (here == null || !here.IsRoom)
             {
                 HideGhost();
                 Prompt = "Step into a room to build";
@@ -148,7 +162,7 @@ namespace SpaceGame
 
                 var side = (Side)target.surface;
                 RoomData next = plan.Neighbour(room, side);
-                if (next == null || plan.Wall(room, side) != WallKind.Open || !RoomSpace.ThroughOpening(side, target.point)) return target;
+                if (next == null || !next.IsRoom || plan.Wall(room, side) != WallKind.Open || !RoomSpace.ThroughOpening(side, target.point)) return target;
                 if (!structure.Space(next).CanSee(eye - plan.Origin(next), direction)) return target;
                 room = next;
             }
@@ -232,29 +246,28 @@ namespace SpaceGame
         {
             HideGhost();
             RoomData room = target.room;
-            // Without rooms in between, the two cabins are one space.
-            RoomData[] painted = { room };
-            foreach (Side side in new[] { Side.Front, Side.Back })
-                if (structure.Plan.Joined(room, side)) painted = new[] { room, structure.Plan.Neighbour(room, side) };
-
+            bool cockpit = room.kind == RoomKind.Cockpit;
             switch (target.surface)
             {
                 case Surface.Floor:
                     Prompt = $"Floor: {Kit.floorStyles[room.floorStyle].name}\n[C] colour";
-                    if (GameInput.PaintPressed) Paint((room.floorStyle + 1) % Kit.floorStyles.Length, (r, style) => r.floorStyle = style);
+                    if (GameInput.PaintPressed) Decorate(() => room.floorStyle = (room.floorStyle + 1) % Kit.floorStyles.Length, room);
+                    if (cockpit) break;
+                    Prompt += room.glassFloor ? "    [Click] close the floor" : "    [Click] make a glass floor";
+                    if (GameInput.PlacePressed) Tell(structure.SetFloor(room, !room.glassFloor));
                     break;
                 case Surface.Ceiling:
                     Prompt = $"Lights: {Kit.lightStyles[room.lightStyle].name}\n[C] colour";
-                    if (GameInput.PaintPressed) Paint((room.lightStyle + 1) % Kit.lightStyles.Length, (r, style) => r.lightStyle = style);
+                    if (GameInput.PaintPressed) Decorate(() => room.lightStyle = (room.lightStyle + 1) % Kit.lightStyles.Length, room);
+                    if (cockpit) break;
+                    Prompt += room.skylight ? "    [Click] close the ceiling" : "    [Click] make a skylight";
+                    if (GameInput.PlacePressed) Tell(structure.SetCeiling(room, !room.skylight));
                     break;
                 default:
                     WorkOnWall(room, (Side)target.surface);
-                    if (GameInput.PaintPressed) Paint((room.wallStyle + 1) % Kit.wallStyles.Length, (r, style) => r.wallStyle = style);
+                    if (GameInput.PaintPressed) Decorate(() => room.wallStyle = (room.wallStyle + 1) % Kit.wallStyles.Length, room);
                     break;
             }
-
-            void Paint(int style, Action<RoomData, int> set) =>
-                Decorate(() => { foreach (RoomData r in painted) set(r, style); }, painted);
         }
 
         void WorkOnWall(RoomData room, Side side)
@@ -268,17 +281,18 @@ namespace SpaceGame
                 WallKind.Door => "    [Click] make a door",
                 WallKind.Open => "    [Click] make an open passage",
                 WallKind.Window => "    [Click] make a window",
+                WallKind.Panorama => "    [Click] make a big window",
                 _ => "    [Click] close the wall"
             };
             if (!GameInput.PlacePressed) return;
-            Report(hud, structure.SetWall(room, side, next));
-            sound.Play();
+            Tell(structure.SetWall(room, side, next));
         }
 
-        /// <summary>Tells which furniture had to go because of a new door or wall.</summary>
-        public static void Report(Hud hud, List<string> removed)
+        /// <param name="message">What the ship says about a change, or null.</param>
+        void Tell(string message)
         {
-            if (removed.Count > 0) hud.ShowMessage($"No space left for: {string.Join(", ", removed).ToLower()}. Undo with Z.", 5f);
+            if (message != null) hud.ShowMessage(message, 5f);
+            sound.Play();
         }
 
         // ---------------------------------------------------------------- With something in hand

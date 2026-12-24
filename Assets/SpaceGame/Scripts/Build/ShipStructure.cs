@@ -7,64 +7,75 @@ using UnityEngine;
 namespace SpaceGame
 {
     /// <summary>
-    /// Builds the ship from its plan, saves it, and keeps everything that depends on the ship's size up to date.
-    /// The front stays where it is and the rear moves back to make space for added rooms.
+    /// Builds the ship from its plan, saves it, and keeps everything that depends on its parts up to date.
+    /// The cockpit is always there. Rooms, engines and so on are copied from the kit, and the airlock is moved to its place.
     /// </summary>
     [DefaultExecutionOrder(-90)]
     public class ShipStructure : MonoBehaviour
     {
         const int UndoSteps = 50;
+        const float HalfWidth = ShipPlan.RoomWidth * 0.5f, HalfLength = ShipPlan.RoomLength * 0.5f;
 
         public ShipKit kit;
         public Material stripMaterial;
-        [Tooltip("Everything behind the front cabin.")]
-        public Transform rear;
-        public Transform addedRooms;
-        [Tooltip("In the order of RoomKind.")]
-        public RoomView[] originalRooms;
+        [Tooltip("Everything that is built onto the cockpit.")]
+        public Transform parts;
+        public RoomView cockpit;
+        [Tooltip("The whole module. Its door is at the origin and its hatch on the left.")]
+        public Transform airlock;
 
-        [Header("Adapts to the size of the ship")]
+        [Header("Adapts to the parts of the ship")]
         public PlayerController player;
         public ShipFlight flight;
+        public ShipEffects effects;
         public ChaseView chaseView;
+        public ShipyardView yardView;
         public Ufo ufo;
         public ReflectionProbe reflections;
-        [Tooltip("The windows of the original ship, in ship space: first those of the cockpit, then the two in the rear cabin.")]
+        [Tooltip("The windows of the cockpit, in ship space.")]
         public Vector3[] windows;
 
         readonly Dictionary<int, RoomView> views = new Dictionary<int, RoomView>();
         readonly List<string> history = new List<string>();
         ShipPlan plan;
-        float lightLevel = 1f;
 
         public ShipPlan Plan => plan;
-        /// <summary>Null in the airlock.</summary>
         public RoomData PlayerRoom => plan.RoomAt(transform.InverseTransformPoint(player.transform.position));
+        /// <summary>The saved ship was from before it was made of parts.</summary>
+        public bool Converted { get; private set; }
+        /// <summary>0 to 1, from the light switch.</summary>
+        public float LightLevel { get; private set; } = 1f;
         public static string SavePath => Path.Combine(Application.persistentDataPath, "ship.json");
 
         void Awake()
         {
-            plan = ShipPlan.Default();
+            plan = ShipPlan.New();
             ShipPlan saved = Load();
             WithPlayer(() =>
             {
                 if (saved == null) return;
                 plan = saved;
-                // Furniture may have changed size since it was saved.
-                foreach (RoomData room in plan.rooms) Space(room).Tidy(new List<string>());
+                foreach (RoomData room in Rooms)
+                {
+                    RoomSpace space = Space(room);
+                    space.Tidy(new List<string>()); // furniture may have changed size since it was saved
+                    if (Converted) space.ClearTheWay(new List<string>()); // and so have the rooms
+                }
             });
         }
 
         void Start() => reflections.RenderProbe();
 
-        /// <summary>Shows the original ship while editing the scene.</summary>
+        /// <summary>Shows a new ship while editing the scene.</summary>
         public void Preview()
         {
-            plan = ShipPlan.Default();
+            plan = ShipPlan.New();
             Build();
         }
 
         public RoomSpace Space(RoomData room) => new RoomSpace(plan, room, kit);
+
+        IEnumerable<RoomData> Rooms => plan.rooms.Where(room => room.IsRoom);
 
         // ---------------------------------------------------------------- Changing
 
@@ -78,24 +89,37 @@ namespace SpaceGame
             Save();
         }
 
-        /// <returns>The names of furniture that no longer fits anywhere.</returns>
-        public List<string> AddRoom(int column, int row, RoomPreset preset) =>
-            Rebuild(() => plan.Add(column, row, preset));
+        // These return what the player should know about the change, or null.
 
-        public List<string> RemoveRoom(RoomData room) => Rebuild(() => plan.Remove(room));
+        public string Add(ShipPart part, int column, int row) => Rebuild(() => plan.Add(part.kind, column, row, part.preset));
 
-        public List<string> SetWall(RoomData room, Side side, WallKind kind) =>
-            Rebuild(() => plan.SetWall(room, side, kind));
+        public string Remove(RoomData room) => Rebuild(() => plan.Remove(room));
 
-        List<string> Rebuild(Action change)
+        public string SetWall(RoomData room, Side side, WallKind kind) => Rebuild(() => plan.SetWall(room, side, kind));
+
+        public string SetFloor(RoomData room, bool glass) => Rebuild(() => room.glassFloor = glass);
+
+        public string SetCeiling(RoomData room, bool glass) => Rebuild(() => room.skylight = glass);
+
+        public string SetGear(RoomData room, bool gear) => Rebuild(() => room.gear = gear);
+
+        /// <summary>Starts over with another ship. This can be undone too.</summary>
+        public string Replace(ShipPlan other) => Rebuild(() =>
         {
+            foreach (RoomData room in other.rooms) room.id += plan.nextId; // none of the old numbers
+            other.nextId += plan.nextId;
+            plan = other;
+        });
+
+        string Rebuild(Action change)
+        {
+            Dictionary<int, string> before = plan.rooms.ToDictionary(room => room.id, Doors);
             var removed = new List<string>();
             Remember();
-            WithPlayer(() =>
+            string problem = WithPlayer(() =>
             {
-                Dictionary<int, string> before = plan.rooms.ToDictionary(room => room.id, Doors);
                 change();
-                foreach (RoomData room in plan.rooms)
+                foreach (RoomData room in Rooms)
                 {
                     RoomSpace space = Space(room);
                     space.Tidy(removed);
@@ -103,9 +127,9 @@ namespace SpaceGame
                     if (!before.TryGetValue(room.id, out string doors) || doors != Doors(room)) space.ClearTheWay(removed);
                 }
             });
-            reflections.RenderProbe();
-            Save();
-            return removed;
+            if (problem != null) history.RemoveAt(history.Count - 1);
+            else Changed();
+            return problem ?? (removed.Count > 0 ? $"No space left for: {string.Join(", ", removed).ToLower()}. Undo with Z." : null);
         }
 
         string Doors(RoomData room)
@@ -115,15 +139,15 @@ namespace SpaceGame
             return doors;
         }
 
-        public bool Undo()
+        public string Undo()
         {
-            if (history.Count == 0) return false;
+            if (history.Count == 0) return "Nothing to undo";
             string before = history[history.Count - 1];
+            string problem = WithPlayer(() => plan = JsonUtility.FromJson<ShipPlan>(before));
+            if (problem != null) return problem;
             history.RemoveAt(history.Count - 1);
-            WithPlayer(() => plan = JsonUtility.FromJson<ShipPlan>(before));
-            reflections.RenderProbe();
-            Save();
-            return true;
+            Changed();
+            return null;
         }
 
         void Remember()
@@ -132,33 +156,50 @@ namespace SpaceGame
             if (history.Count > UndoSteps) history.RemoveAt(0);
         }
 
-        /// <summary>Rebuilds the ship, with the player staying in the same place in the same room if there is still space.</summary>
-        void WithPlayer(Action change)
+        void Changed()
+        {
+            reflections.RenderProbe();
+            Save();
+        }
+
+        /// <summary>
+        /// Rebuilds the ship, with the player staying in the same place in the same room if there is still space.
+        /// Returns why it can't be done, or null.
+        /// </summary>
+        string WithPlayer(Action change)
         {
             Vector3 place = transform.InverseTransformPoint(player.transform.position);
             RoomData room = PlayerRoom;
-            int id = room != null ? room.id : -1;
             if (room != null) place -= plan.Origin(room);
+            string before = plan.ToJson();
 
             change();
-            Build();
-            if (id < 0) return; // in the airlock, which does not move
-
-            room = plan.Get(id);
-            if (room == null)
+            if (flight.gear.Landed && !plan.HasGear)
             {
-                room = plan.Get(RoomKind.RearCabin);
-                place = new Vector3(0f, 0.05f, -2.9f);
+                plan = JsonUtility.FromJson<ShipPlan>(before);
+                return "The ship is standing on its landing gear. Take off first.";
             }
-            RoomSpace space = Space(room);
-            if (room.kind != RoomKind.Cockpit && !space.CanStand(place)) place = space.FindStandingRoom(place);
+            Build();
+
+            if (room != null) room = room.kind == RoomKind.Cockpit ? plan.Cockpit : plan.Get(room.id);
+            if (room == null || !room.IsRoom && room.kind != RoomKind.Airlock)
+            {
+                room = plan.Cockpit;
+                place = new Vector3(0f, 0.05f, 2.75f);
+            }
+            if (room.IsRoom)
+            {
+                RoomSpace space = Space(room);
+                if (!space.CanStand(place)) place = space.FindStandingRoom(place);
+            }
             player.Teleport(transform.TransformPoint(plan.Origin(room) + place));
+            return null;
         }
 
         public void SetLightLevel(float level)
         {
-            lightLevel = level;
-            foreach (RoomData room in plan.rooms) views[room.id].Paint(room, kit, lightLevel);
+            LightLevel = level;
+            foreach (RoomData room in Rooms) views[room.id].Paint(room, kit, level);
         }
 
         /// <summary>The visible copy of a piece of furniture.</summary>
@@ -173,24 +214,38 @@ namespace SpaceGame
 
         void Build()
         {
-            rear.localPosition = plan.Origin(plan.Get(RoomKind.RearCabin));
-            Clear(addedRooms);
+            Clear(parts);
             views.Clear();
+            var engines = new List<ShipEngine>();
             foreach (RoomData room in plan.rooms)
             {
-                RoomView view = room.kind == RoomKind.Added ? BuildRoom(room) : originalRooms[(int)room.kind];
-                views[room.id] = view;
-                view.ShowSeam(plan.Rows == 0 ? null : plan.Wall(room, room.kind == RoomKind.FrontCabin ? Side.Back : Side.Front));
-                Refresh(room);
+                if (room.IsRoom)
+                {
+                    views[room.id] = room.kind == RoomKind.Cockpit ? cockpit : BuildRoom(room);
+                    Refresh(room);
+                }
+                else if (room.kind == RoomKind.Engine)
+                {
+                    engines.Add(BuildEngine(room));
+                }
+                else if (room.kind == RoomKind.Wing)
+                {
+                    GameObject wing = plan.Mount(room) == Side.Left ? kit.rightWing : kit.leftWing;
+                    Part(wing, parts, plan.Origin(room), 0f).GetComponentInChildren<TetherSpot>().label = "Wing";
+                }
             }
-            FitShip();
+            cockpit.ShowBack(plan.Wall(plan.Cockpit, Side.Back));
+            PlaceAirlock();
+            BuildGear();
+            effects.engines = engines.ToArray();
+            FitShip(engines.Count);
             Physics.SyncTransforms();
         }
 
         void Refresh(RoomData room)
         {
             RoomView view = views[room.id];
-            view.Paint(room, kit, lightLevel);
+            view.Paint(room, kit, LightLevel);
             Clear(view.fittings);
             foreach (FittingData data in room.fittings) Instantiate(kit.Find(data.item), view.fittings).Show(data, kit);
         }
@@ -208,16 +263,18 @@ namespace SpaceGame
 
         RoomView BuildRoom(RoomData room)
         {
-            Transform root = Child(addedRooms, room.name);
+            Transform root = Child(parts, room.name);
             root.localPosition = plan.Origin(room);
 
-            Part(kit.shell, root, Vector3.zero, 0f).GetComponentInChildren<TetherSpot>().label = room.name;
+            Part(kit.floors[room.glassFloor ? 1 : 0], root, Vector3.zero, 0f);
+            Part(kit.ceilings[room.skylight ? 1 : 0], root, Vector3.zero, 0f).GetComponentInChildren<TetherSpot>().label = room.name;
             Part(kit.sides[(int)plan.Wall(room, Side.Right)], root, Vector3.zero, 0f);
             Part(kit.sides[(int)plan.Wall(room, Side.Left)], root, Vector3.zero, 180f);
             BuildEnd(room, root, Side.Front, 0f);
             BuildEnd(room, root, Side.Back, 180f);
-            if (plan.Wall(room, Side.Right) == WallKind.Door)
-                Part(kit.door, root, Vector3.right * (ShipPlan.RoomWidth * 0.5f), 90f);
+            // Of two rooms beside each other the left one has the door, of two behind each other the rear one.
+            if (HasDoor(room, Side.Right)) Part(kit.door, root, Vector3.right * HalfWidth, 90f);
+            if (HasDoor(room, Side.Front)) Part(kit.door, root, Vector3.forward * HalfLength, 0f);
 
             var surfaces = new List<Renderer>();
             var strips = new List<Renderer>();
@@ -229,18 +286,60 @@ namespace SpaceGame
             view.strips = strips.ToArray();
             view.lights = root.GetComponentsInChildren<Light>();
             view.fittings = Child(root, "Furniture");
-            view.seam = new GameObject[0];
             return view;
         }
 
-        void BuildEnd(RoomData room, Transform root, Side side, float turn)
+        void BuildEnd(RoomData room, Transform root, Side side, float turn) =>
+            Part((plan.Neighbour(room, side) == null ? kit.ends : kit.partitions)[(int)plan.Wall(room, side)], root, Vector3.zero, turn);
+
+        /// <summary>The airlock brings its own.</summary>
+        bool HasDoor(RoomData room, Side side) =>
+            plan.Wall(room, side) == WallKind.Door && plan.Neighbour(room, side).kind != RoomKind.Airlock;
+
+        ShipEngine BuildEngine(RoomData room)
         {
-            RoomData next = plan.Neighbour(room, side);
-            WallKind kind = plan.Wall(room, side);
-            Part((next == null ? kit.ends : kit.partitions)[(int)kind], root, Vector3.zero, turn);
-            // Of two rooms behind each other, the rear one has the door.
-            if (kind == WallKind.Door && (side == Side.Front || next.kind != RoomKind.Added))
-                Part(kit.door, root, Vector3.forward * ((side == Side.Front ? 0.5f : -0.5f) * ShipPlan.RoomLength), 0f);
+            Transform root = Part(kit.engine.gameObject, parts, plan.Origin(room), 0f).transform;
+            if (IsRoom(Side.Front)) Part(kit.engineMountFront, root, Vector3.zero, 0f);
+            if (IsRoom(Side.Right)) Part(kit.engineMountSide, root, Vector3.zero, 0f);
+            if (IsRoom(Side.Left)) Part(kit.engineMountSide, root, Vector3.zero, 180f);
+            return root.GetComponent<ShipEngine>();
+
+            bool IsRoom(Side side)
+            {
+                RoomData next = plan.Beside(room, side);
+                return next != null && next.IsRoom;
+            }
+        }
+
+        void PlaceAirlock()
+        {
+            RoomData room = plan.Airlock;
+            airlock.gameObject.SetActive(room != null);
+            if (room == null) return;
+            float side = plan.Mount(room) == Side.Right ? 1f : -1f; // where the ship is
+            airlock.localPosition = plan.Origin(room) + Vector3.right * (side * HalfWidth);
+            airlock.localRotation = Quaternion.Euler(0f, side > 0f ? 0f : 180f, 0f);
+        }
+
+        /// <summary>Two legs under each room with landing gear, and one under the nose.</summary>
+        void BuildGear()
+        {
+            var places = new List<Vector3>();
+            foreach (RoomData room in Rooms)
+            {
+                if (!room.gear) continue;
+                if (places.Count == 0) places.Add(new Vector3(0f, -0.5f, 4.7f));
+                Vector3 place = room.kind == RoomKind.Cockpit ? new Vector3(1.2f, -0.55f, 2.7f) : new Vector3(1.55f, -0.6f, 0f);
+                foreach (float side in new[] { -1f, 1f }) places.Add(plan.Origin(room) + new Vector3(place.x * side, place.y, place.z));
+            }
+
+            LandingGear gear = flight.gear;
+            gear.legs = places.ConvertAll(place =>
+            {
+                Part(kit.gearHousing, parts, place, 0f);
+                return Part(kit.leg.gameObject, parts, place, 0f).GetComponent<LandingLeg>();
+            }).ToArray();
+            if (places.Count > 0) gear.bellyLamp.localPosition = new Vector3(0f, -0.8f, places[places.Count - 1].z);
         }
 
         static GameObject Part(GameObject original, Transform parent, Vector3 position, float turn)
@@ -260,52 +359,50 @@ namespace SpaceGame
 
         // ---------------------------------------------------------------- What depends on the size
 
-        void FitShip()
+        void FitShip(int engines)
         {
-            float length = plan.AddedLength;
-            var spans = new List<HullSpan> { new HullSpan { tail = flight.tail - length, nose = flight.nose } };
-            int widest = 0;
-            for (int column = -ShipPlan.MaxColumn; column <= ShipPlan.MaxColumn; column++)
+            // Seen from above
+            Rect outline = Rect.MinMaxRect(-HalfWidth, ShipPlan.CockpitRear, HalfWidth, 7.5f);
+            var spans = new List<HullSpan>();
+            foreach (IGrouping<int, RoomData> column in plan.rooms.GroupBy(room => room.column))
             {
-                List<RoomData> rooms = plan.rooms.FindAll(room => room.kind == RoomKind.Added && room.column == column);
-                if (column == 0 || rooms.Count == 0) continue;
-                widest = Mathf.Max(widest, Mathf.Abs(column));
-                var span = new HullSpan { x = column * ShipPlan.RoomWidth, tail = float.MaxValue, nose = float.MinValue };
-                foreach (RoomData room in rooms)
+                var span = new HullSpan { x = column.Key * ShipPlan.RoomWidth, tail = float.MaxValue, nose = float.MinValue };
+                foreach (RoomData room in column)
                 {
-                    span.tail = Mathf.Min(span.tail, plan.Origin(room).z);
-                    span.nose = Mathf.Max(span.nose, plan.Origin(room).z);
+                    Vector3 middle = plan.Origin(room);
+                    if (room.kind == RoomKind.Cockpit) middle.z = flight.cockpit;
+                    span.tail = Mathf.Min(span.tail, middle.z);
+                    span.nose = Mathf.Max(span.nose, middle.z);
+                    if (room.kind == RoomKind.Cockpit) continue;
+                    outline.min = Vector2.Min(outline.min, new Vector2(middle.x - HalfWidth, middle.z - HalfLength));
+                    outline.max = Vector2.Max(outline.max, new Vector2(middle.x + HalfWidth, middle.z + HalfLength));
                 }
                 spans.Add(span);
             }
-            float width = widest * ShipPlan.RoomWidth;
-            flight.Fit(spans.ToArray(), width, length);
-            chaseView.Fit(width, length);
+
+            flight.Fit(spans.ToArray(), outline, engines, plan.Power);
+            flight.gear.Fit(outline, airlock.gameObject.activeSelf ? airlock : null);
+            chaseView.Fit(outline);
+            yardView.Fit(outline);
             ufo.windows = FindWindows();
 
-            reflections.center = new Vector3(0f, 0f, -length * 0.5f);
-            reflections.size = new Vector3(4.6f + 2f * width, 3f, 15.5f + length);
+            reflections.center = new Vector3(outline.center.x, 0f, outline.center.y);
+            reflections.size = new Vector3(outline.width, 3f, outline.height);
         }
 
         /// <summary>The windows on both sides with a clear view, for things that want to be seen.</summary>
         Vector3[] FindWindows()
         {
-            var found = new List<Vector3>();
-            int rows = plan.Rows;
-            for (int i = 0; i < windows.Length; i++)
+            var found = new List<Vector3>(windows);
+            foreach (RoomData room in Rooms)
             {
-                bool cabin = i >= windows.Length - 2;
-                if (!cabin) found.Add(windows[i]);
-                else if (plan.At(windows[i].x < 0f ? -1 : 1, rows - 1) == null) found.Add(windows[i] + Vector3.back * plan.AddedLength);
-            }
-            foreach (RoomData room in plan.rooms)
-            {
-                if (room.kind != RoomKind.Added) continue;
+                if (room.kind == RoomKind.Cockpit) continue;
                 foreach (Side side in new[] { Side.Left, Side.Right })
                 {
                     int outward = side == Side.Left ? -1 : 1;
-                    if (plan.Wall(room, side) != WallKind.Window || room.column * outward < 0) continue;
-                    bool blocked = plan.rooms.Exists(other => other.kind == RoomKind.Added &&
+                    WallKind wall = plan.Wall(room, side);
+                    if (wall != WallKind.Window && wall != WallKind.Panorama || room.column * outward < 0) continue;
+                    bool blocked = plan.rooms.Exists(other =>
                         Mathf.Abs(other.row - room.row) <= 1 && other.column * outward > room.column * outward);
                     if (!blocked) found.Add(plan.Origin(room) + new Vector3(outward * 2.17f, 1.36f, 0f));
                 }
@@ -320,7 +417,9 @@ namespace SpaceGame
             try
             {
                 if (!File.Exists(SavePath)) return null;
-                ShipPlan saved = ShipPlan.FromJson(File.ReadAllText(SavePath), kit);
+                ShipPlan saved = ShipPlan.FromJson(File.ReadAllText(SavePath), kit, out bool converted);
+                Converted = converted;
+                if (converted) File.Copy(SavePath, Path.ChangeExtension(SavePath, ".old.json"), true);
                 if (saved != null) return saved;
                 Debug.LogWarning($"{SavePath} is damaged, so the ship starts as new. The file is kept as ship.damaged.json.");
                 File.Copy(SavePath, Path.ChangeExtension(SavePath, ".damaged.json"), true);

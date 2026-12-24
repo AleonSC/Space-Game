@@ -54,8 +54,8 @@ namespace SpaceGame
 
         [Header("Collision")]
         public float hullRadius = 3f;
-        [Tooltip("The two ends of the ship without added rooms.")]
-        public float tail = -7f, nose = 4.5f;
+        [Tooltip("The middle of the cockpit, along Z.")]
+        public float cockpit = 4.5f;
         public float bounce = 0.35f;
 
         [NonSerialized] public ShipControls controls;
@@ -82,10 +82,18 @@ namespace SpaceGame
         public float Pull { get; private set; }
         /// <summary>In orbit around the black hole, for good.</summary>
         public bool Caught => blackHole.Caught;
-        public bool EnginesOnline => !hull.Disabled;
-        /// <summary>How much longer, and wider to each side, the ship is because of added rooms.</summary>
-        public float AddedLength { get; private set; }
-        public float AddedWidth { get; private set; }
+        public bool EnginesOnline => EngineProblem == null;
+        /// <summary>Why the ship can't move by itself, or null.</summary>
+        public string EngineProblem =>
+            Engines == 0 ? "The ship has no engine. Press F to stand up, then B to build one." :
+            hull.Disabled ? "The engines are offline. Repair them at a repair console." : null;
+        public int Engines { get; private set; }
+        /// <summary>0 to 1. Less than 1 if there are too few engines for all the rooms.</summary>
+        public float Power { get; private set; } = 1f;
+        /// <summary>The ship from above, in ship space: X to the right and Y to the front.</summary>
+        public Rect Outline { get; private set; }
+        /// <summary>From the origin to the furthest corner of the ship.</summary>
+        public float Reach { get; private set; }
 
         HullSpan[] spans;
         Vector3 flow;  // how fast space itself moves here
@@ -93,17 +101,17 @@ namespace SpaceGame
 
         void Awake()
         {
-            spans ??= new[] { new HullSpan { tail = tail, nose = nose } };
             ApplyPose();
         }
 
-        /// <summary>Called when rooms are added or removed.</summary>
-        public void Fit(HullSpan[] spans, float addedWidth, float addedLength)
+        /// <summary>Called when the parts of the ship have changed, and before it starts.</summary>
+        public void Fit(HullSpan[] spans, Rect outline, int engines, float power)
         {
             this.spans = spans;
-            AddedWidth = addedWidth;
-            AddedLength = addedLength;
-            if (gear.Landed) gear.Settle();
+            Outline = outline;
+            Reach = new Vector2(Mathf.Max(-outline.xMin, outline.xMax), Mathf.Max(-outline.yMin, outline.yMax)).magnitude;
+            Engines = engines;
+            Power = power;
         }
 
         void Update()
@@ -209,7 +217,7 @@ namespace SpaceGame
             if (!warp.Fly(ref own, dt))
             {
                 // Flight assist: thrusters steer the velocity towards where the ship points.
-                float forward = Boosting ? boostSpeed : Throttle * cruiseSpeed;
+                float forward = (Boosting ? boostSpeed : Throttle * cruiseSpeed) * Power;
                 var wanted = new Vector3(controls.strafe.x * strafeSpeed, controls.strafe.y * strafeSpeed, forward);
                 bool fast = Boosting || own.magnitude > cruiseSpeed * 1.05f;
                 own = Vector3.MoveTowards(own, Rotation * wanted * power, (fast ? boostAcceleration : acceleration) * dt);
@@ -239,7 +247,7 @@ namespace SpaceGame
 
         void HitGround()
         {
-            if (space.Altitude(Position) > 60f + AddedLength + AddedWidth) return;
+            if (space.Altitude(Position) > 50f + Reach) return;
             foreach (HullSpan span in spans)
                 for (int i = 0; i <= 2; i++)
                 {
@@ -277,6 +285,15 @@ namespace SpaceGame
                 away = Rotation * offset;
             }
             return closest - obstacle.radius - hullRadius;
+        }
+
+        /// <summary>Moves a camera around the ship up if it would be in the ground of a planet.</summary>
+        public void KeepAboveGround(Transform view, float height)
+        {
+            if (tesseract.Inside) return;
+            Vector3 place = space.ToUniverse(view.position);
+            float room = space.Altitude(place) - height;
+            if (room < 0f) view.position += Quaternion.Inverse(Rotation) * space.Up(place) * -room;
         }
 
         void ApplyPose()

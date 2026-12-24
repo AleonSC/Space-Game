@@ -1,4 +1,6 @@
+using System;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace SpaceGame
 {
@@ -14,8 +16,9 @@ namespace SpaceGame
         public CameraRig cameraRig;
         public PlayerController player;
         public Spacewalk spacewalk;
-        public Renderer[] exhausts;
-        public Renderer nozzles;
+        [Tooltip("What a nozzle looks like at full power.")]
+        public Material nozzleMaterial;
+        [NonSerialized] public ShipEngine[] engines = new ShipEngine[0];
         public AudioSource engineLoop;
         public AudioSource impactSound;
 
@@ -38,7 +41,7 @@ namespace SpaceGame
             tube = new MaterialPropertyBlock();
             view = cameraRig.cameraTransform.GetComponent<Camera>();
             normalView = view.fieldOfView;
-            nozzleColor = nozzles.sharedMaterial.GetColor(EmissionColor);
+            nozzleColor = nozzleMaterial.GetColor(EmissionColor);
         }
 
         void OnEnable() => ship.Impact += OnImpact;
@@ -53,16 +56,16 @@ namespace SpaceGame
 
             float flicker = 1f + 0.06f * Mathf.Sin(Time.time * 47f) * power;
             glow.SetColor(EmissionColor, nozzleColor * (0.03f + power * flicker));
-            nozzles.SetPropertyBlock(glow);
-
             plume.SetFloat(Intensity, power * 2.2f * flicker);
-            foreach (Renderer exhaust in exhausts)
+            foreach (ShipEngine engine in engines)
             {
-                exhaust.SetPropertyBlock(plume);
-                exhaust.transform.localScale = new Vector3(1f, 1f, Mathf.Max(0.05f, power * flicker));
+                engine.nozzle.SetPropertyBlock(glow);
+                engine.exhaust.SetPropertyBlock(plume);
+                engine.exhaust.transform.localScale = new Vector3(1f, 1f, Mathf.Max(0.05f, power * flicker));
             }
 
-            engineLoop.volume = spacewalk.Active || player.Outside ? 0f : 0.08f + 0.3f * power; // no sound in vacuum
+            bool silent = engines.Length == 0 || spacewalk.Active || player.Outside; // no sound in vacuum
+            engineLoop.volume = silent ? 0f : 0.08f + 0.3f * power;
             engineLoop.pitch = 0.75f + 0.45f * power;
             if (ship.Boosting) cameraRig.Tremble(0.4f);
         }
@@ -81,8 +84,8 @@ namespace SpaceGame
             tube.SetFloat(Intensity, Mathf.Min(1f, warp * 1.6f));
             tube.SetFloat(Travelled, travelled);
             streaks.SetPropertyBlock(tube);
-            // Wide enough for the ship with all its rooms
-            float width = 1f + ship.AddedWidth / 25f;
+            // Wide enough for the whole ship
+            float width = Mathf.Max(1f, (ship.Outline.width * 0.5f + 12f) / 26f);
             streaks.transform.localScale = new Vector3(width, width, 1f);
         }
 

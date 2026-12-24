@@ -4,17 +4,15 @@ using UnityEngine;
 namespace SpaceGame.EditorTools
 {
     /// <summary>
-    /// The ship's double-walled body. Two octagonal tubes, inner and outer, run through a series of
+    /// The double-walled body of the cockpit. Two octagonal tubes, inner and outer, run through a series of
     /// cross-sections along Z. Any panel between two sections can hold a window.
-    /// Rooms that the player adds are made of the same panels.
+    /// Rooms are made of the same panels.
     /// </summary>
     public sealed class ShipShell
     {
         /// <summary>One octagonal cross-section, given by its widths and heights.</summary>
         public readonly struct Section
         {
-            public float Z => z;
-
             readonly float z, floorHalf, wallHalf, ceilingHalf, floorY, lowY, highY, ceilingY;
 
             public Section(float z, float floorHalf, float wallHalf, float ceilingHalf, float floorY, float lowY, float highY, float ceilingY)
@@ -41,39 +39,32 @@ namespace SpaceGame.EditorTools
 
         public enum Side { Floor, LowRight, Right, HighRight, Ceiling, HighLeft, Left, LowLeft }
 
-        /// <summary>The cabin has the same shape all along, and so do added rooms.</summary>
+        /// <summary>The shape of a room, and of the cockpit where it is attached to one.</summary>
         public static Section InnerCabin(float z) => new Section(z, 1.6f, 2.0f, 1.4f, 0f, 0.4f, 1.85f, 2.4f);
         public static Section OuterCabin(float z) => new Section(z, 1.85f, 2.35f, 1.6f, -0.35f, 0.2f, 2.0f, 2.75f);
 
-        // Rear wall, engine room / cabin bulkhead, cabin x3, cockpit bulkhead, cockpit, nose
+        // Back wall, windshield, nose
         static readonly Section[] Inner =
         {
-            InnerCabin(-8.6f), InnerCabin(-5.0f), InnerCabin(-2.4f), InnerCabin(ShipPlan.SplitZ), InnerCabin(2.0f),
+            InnerCabin(ShipPlan.CockpitRear),
             new Section(4.4f, 1.25f, 1.6f, 0.95f, 0f, 0.4f, 1.75f, 2.25f),
             new Section(6.2f, 0.5f, 0.7f, 0.4f, 0.15f, 0.3f, 0.6f, 0.72f)
         };
 
         static readonly Section[] Outer =
         {
-            new Section(-9.0f, 1.75f, 2.2f, 1.5f, -0.3f, 0.2f, 1.95f, 2.65f),
-            OuterCabin(-5.0f), OuterCabin(-2.4f), OuterCabin(ShipPlan.SplitZ),
-            new Section(2.0f, 1.8f, 2.3f, 1.55f, -0.35f, 0.2f, 2.0f, 2.7f),
+            OuterCabin(ShipPlan.CockpitRear),
             new Section(4.5f, 1.4f, 1.8f, 1.05f, -0.3f, 0.2f, 1.88f, 2.42f),
             new Section(6.4f, 0.6f, 0.82f, 0.46f, 0.0f, 0.2f, 0.68f, 0.82f)
         };
 
-        /// <summary>The airlock replaces the left side of this section.</summary>
-        const int AirlockSection = 3;
-
         static readonly Section NoseTip = new Section(7.5f, 0.3f, 0.42f, 0.24f, 0.18f, 0.26f, 0.46f, 0.54f);
 
         readonly AssetLibrary assets;
-        readonly MeshBuilder[] walls;
-        readonly MeshBuilder[] hull;
-        readonly MeshBuilder[] glass;
+        readonly MeshBuilder walls, hull, glass;
 
-        /// <summary>The meshes to add to, one for each piece between two sections: the inside, the outside and the windows.</summary>
-        public ShipShell(AssetLibrary assets, MeshBuilder[] walls, MeshBuilder[] hull, MeshBuilder[] glass)
+        /// <summary>The meshes to add to: the inside, the outside and the windows.</summary>
+        public ShipShell(AssetLibrary assets, MeshBuilder walls, MeshBuilder hull, MeshBuilder glass)
         {
             this.assets = assets;
             this.walls = walls;
@@ -85,29 +76,17 @@ namespace SpaceGame.EditorTools
         {
             for (int i = 0; i < Inner.Length - 1; i++)
                 for (int side = 0; side < 8; side++)
-                    if (i != AirlockSection || side < (int)Side.HighLeft)
-                        Panel(i, (Side)side);
-
-            int last = walls.Length - 1;
-            walls[0].Polygon(assets.wallDark, Inner[0].Points, Vector3.forward);
-            walls[last].Polygon(assets.wallDark, Inner[Inner.Length - 1].Points, Vector3.back);
-            hull[0].Polygon(assets.hullDark, Outer[0].Points, Vector3.back);
+                    Panel(i, (Side)side);
+            walls.Polygon(assets.wallDark, Inner[Inner.Length - 1].Points, Vector3.back);
 
             // Nose cone
             Vector3[] from = Outer[Outer.Length - 1].Points, to = NoseTip.Points;
             for (int side = 0; side < 8; side++)
             {
                 int next = (side + 1) % 8;
-                hull[last].Quad(assets.hullDark, from[side], from[next], to[next], to[side], Outward((Side)side));
+                hull.Quad(assets.hullDark, from[side], from[next], to[next], to[side], Outward((Side)side));
             }
-            hull[last].Polygon(assets.hullDark, to, Vector3.forward);
-
-            foreach (int section in new[] { 1, 4 }) // engine room and cockpit
-            {
-                float z = Inner[section].Z;
-                Bulkhead(walls[section - 1], assets, z, -1f, true);
-                Bulkhead(walls[section], assets, z, 1f, true);
-            }
+            hull.Polygon(assets.hullDark, to, Vector3.forward);
         }
 
         void Panel(int section, Side side)
@@ -122,21 +101,22 @@ namespace SpaceGame.EditorTools
             var outer = new Patch(outerRear[from], outerRear[to], outerFront[from], outerFront[to]);
             Vector3 outward = Outward(side);
 
-            Material inside = InsideMaterial(section, side), outside = OutsideMaterial(section, side);
+            Material inside = side == Side.Floor ? assets.floor : assets.wallDark, outside = OutsideMaterial(section, side);
             if (!TryGetWindow(section, side, out Rect hole))
             {
-                walls[section].Quad(inside, inner.At(0, 0), inner.At(1, 0), inner.At(1, 1), inner.At(0, 1), -outward);
-                hull[section].Quad(outside, outer.At(0, 0), outer.At(1, 0), outer.At(1, 1), outer.At(0, 1), outward);
+                walls.Quad(inside, inner.At(0, 0), inner.At(1, 0), inner.At(1, 1), inner.At(0, 1), -outward);
+                hull.Quad(outside, outer.At(0, 0), outer.At(1, 0), outer.At(1, 1), outer.At(0, 1), outward);
                 return;
             }
 
-            Frame(walls[section], assets.wallDark, inner, hole, -outward);
-            Frame(hull[section], section >= 4 ? assets.hullDark : outside, outer, hole, outward);
-            Window(hull[section], glass[section], assets, inner, outer, hole, outward);
+            Frame(walls, assets.wallDark, inner, hole, -outward);
+            Frame(hull, assets.hullDark, outer, hole, outward);
+            Window(hull, glass, assets, inner, outer, hole, outward);
         }
 
         /// <summary>The pane, and the sides of the opening through the thickness of the hull.</summary>
-        public static void Window(MeshBuilder solid, MeshBuilder glass, AssetLibrary assets, Patch inner, Patch outer, Rect hole, Vector3 outward)
+        /// <param name="depth">Where the glass is, from the inside (0) to the outside (1).</param>
+        public static void Window(MeshBuilder solid, MeshBuilder glass, AssetLibrary assets, Patch inner, Patch outer, Rect hole, Vector3 outward, float depth = 0.5f)
         {
             Vector3[] innerHole = inner.Corners(hole), outerHole = outer.Corners(hole);
             Vector3 middle = (innerHole[0] + innerHole[2]) * 0.5f;
@@ -148,7 +128,7 @@ namespace SpaceGame.EditorTools
             }
 
             var pane = new Vector3[4];
-            for (int i = 0; i < 4; i++) pane[i] = Vector3.Lerp(innerHole[i], outerHole[i], 0.5f);
+            for (int i = 0; i < 4; i++) pane[i] = Vector3.Lerp(innerHole[i], outerHole[i], depth);
             glass.Quad(assets.glass, pane[0], pane[1], pane[2], pane[3], outward);
         }
 
@@ -160,22 +140,19 @@ namespace SpaceGame.EditorTools
             bool shoulder = side == Side.HighLeft || side == Side.HighRight;
             switch (section)
             {
-                case 2 when wall: // cabin
-                    hole = Rect.MinMaxRect(0.14f, 0.40f, 0.86f, 0.92f);
-                    return true;
-                case 4 when wall: // cockpit sides
+                case 0 when wall:
                     hole = Rect.MinMaxRect(0.30f, 0.38f, 0.96f, 0.95f);
                     return true;
-                case 4 when shoulder:
+                case 0 when shoulder:
                     hole = Rect.MinMaxRect(0.42f, 0.10f, 0.96f, 0.90f);
                     return true;
-                case 5 when wall: // windshield
+                case 1 when wall:
                     hole = Rect.MinMaxRect(0.04f, 0.38f, 0.80f, 0.94f);
                     return true;
-                case 5 when shoulder:
+                case 1 when shoulder:
                     hole = Rect.MinMaxRect(0.04f, 0.06f, 0.94f, 0.94f);
                     return true;
-                case 5 when side == Side.Ceiling:
+                case 1 when side == Side.Ceiling:
                     hole = Rect.MinMaxRect(0.04f, 0.04f, 0.95f, 0.96f);
                     return true;
                 default:
@@ -183,19 +160,8 @@ namespace SpaceGame.EditorTools
             }
         }
 
-        Material InsideMaterial(int section, Side side)
-        {
-            if (side == Side.Floor) return assets.floor;
-            if (section == 0 || section >= 4) return assets.wallDark;
-            return side == Side.LowLeft || side == Side.LowRight ? assets.wallDark : assets.wall;
-        }
-
-        Material OutsideMaterial(int section, Side side)
-        {
-            if (side == Side.Floor || side == Side.LowLeft || side == Side.LowRight) return assets.hullDark;
-            if (section == 3 && side != Side.Ceiling) return assets.hullAccent;
-            return assets.hull;
-        }
+        Material OutsideMaterial(int section, Side side) =>
+            section > 0 || side == Side.Floor || side == Side.LowLeft || side == Side.LowRight ? assets.hullDark : assets.hull;
 
         public static Vector3 Outward(Side side)
         {

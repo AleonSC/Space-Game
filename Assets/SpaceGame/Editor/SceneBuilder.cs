@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "8";
+        const string Version = "9";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -50,7 +50,7 @@ namespace SpaceGame.EditorTools
         [MenuItem("Space Game/Delete Saved Ship")]
         static void DeleteSavedShip()
         {
-            if (EditorUtility.DisplayDialog("Delete saved ship?", "All added rooms and furniture will be lost.", "Delete", "Cancel"))
+            if (EditorUtility.DisplayDialog("Delete saved ship?", "The game starts again with just a cockpit.", "Delete", "Cancel"))
                 FileUtil.DeleteFileOrDirectory(ShipStructure.SavePath);
         }
 
@@ -164,12 +164,16 @@ namespace SpaceGame.EditorTools
 
             DeckPlan deckPlan = HudBuilder.BuildDeckPlan(hud);
             deckPlan.structure = ship.Structure;
+            deckPlan.view = ship.Yard;
+            deckPlan.cameraRig = rig;
+            deckPlan.player = controller;
             deckPlan.sound = Loop(game, "Audio/click.wav", 0.6f);
             deckPlan.sound.loop = false;
             var building = player.gameObject.AddComponent<BuildMode>();
             building.player = controller;
             building.structure = ship.Structure;
             building.deckPlan = deckPlan;
+            building.airlock = ship.Airlock;
             building.hud = hud;
             building.sound = deckPlan.sound;
             hud.building = building;
@@ -192,7 +196,7 @@ namespace SpaceGame.EditorTools
         static Transform BuildPlayer(AssetLibrary assets, out PlayerController controller, out Interactor interactor)
         {
             var player = new GameObject("Player");
-            player.transform.position = new Vector3(0f, 0.05f, -2.9f);
+            player.transform.position = new Vector3(0f, 0.05f, 2.75f);
 
             var body = player.AddComponent<CharacterController>();
             body.height = 1.75f;

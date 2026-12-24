@@ -70,7 +70,7 @@ namespace SpaceGame
         {
             if (ship.tesseract.Inside) return "The warp drive does nothing in here.";
             if (ship.Caught) return "Not even the warp drive can break out of this orbit.";
-            if (!ship.EnginesOnline) return "The warp drive needs the engines. Repair them in the engine room.";
+            if (!ship.EnginesOnline) return ship.EngineProblem;
             if (ship.gear.Active) return "Take off first. The warp drive needs room.";
             if (Room(Vector3.zero) > 500f || !HeadsIn) return null;
             return space.Altitude(ship.Position) < stopAltitude + 1000f
