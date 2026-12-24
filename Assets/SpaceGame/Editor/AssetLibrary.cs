@@ -19,6 +19,8 @@ namespace SpaceGame.EditorTools
         // Space
         public readonly Material rock, globe, rings, beaconGlow, beaconBeam, warp, reactor, dust, sky, blackHole, tesseract;
         public readonly Material ufoHull, ufoRim, ufoDome, ufoGlow;
+        // The android
+        public readonly Material chrome, androidJoint, androidVisor, androidGlow;
         // Blocks, by colour. There is one material for all light blocks and one for all neon, which the game tints
         public readonly Material[] hullBlocks, floorBlocks;
         public readonly Material lightBlock, neon;
@@ -72,6 +74,10 @@ namespace SpaceGame.EditorTools
             ufoRim = Lit("Ufo Rim", new Color(0.08f, 0.08f, 0.11f), 0.4f, 0.6f);
             ufoDome = Glow("Ufo Dome", new Color(0.45f, 0.2f, 0.9f), 0.7f);
             ufoGlow = Glow("Ufo Glow", new Color(0.7f, 0.3f, 1f), 6f);
+            chrome = Lit("Chrome", new Color(0.66f, 0.67f, 0.70f), 1f, 0.84f);
+            androidJoint = Lit("Android Joint", new Color(0.07f, 0.075f, 0.085f), 0.85f, 0.6f);
+            androidVisor = Lit("Android Visor", new Color(0.008f, 0.008f, 0.012f), 0f, 0.95f);
+            androidGlow = Glow("Android Glow", new Color(0.35f, 0.85f, 1f), 2.2f);
             dust = Additive("Dust", Color.white, 1f);
             sky = Custom("Sky", "SpaceGame/Starfield");
             blackHole = Custom("Black Hole", "SpaceGame/Black Hole");

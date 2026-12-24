@@ -8,6 +8,7 @@ Stop the ship and use the airlock to go outside: floating in space, or down the 
 Or stay inside and send a drone out from a drone station.
 Three abandoned space stations are out there. Dock with **G**, float in, and find out what happened.
 Now and then a UFO flies by and watches you from a distance.
+You are not alone on board: Iris, an android, lives on the ship. Press **F** to talk.
 Get too close to the black hole and you fall in, to whatever is inside.
 
 ## Open it
@@ -204,6 +205,8 @@ The music changes with where you are. To replace it, put mp3, ogg or wav files i
 - Screen overlay: `Editor/HudBuilder.cs` and `Scripts/UI/Hud.cs`. Pause menu: `Editor/MenuBuilder.cs`. Pictures: `Textures/UI`.
 - Standard keys: the list in `Scripts/Core/Controls.cs`.
 - New furniture: `Editor/ShipBuilder.Furniture.cs`.
+- Iris: what it says and how it moves is in `Scripts/Crew/CrewMember.cs`, how it finds its way through the ship in `Scripts/Build/ShipWalk.cs`.
+  The model is `Models/Android.blend` in the top folder of the project. `android.py` next to it makes it, with its animations, and exports it to the game.
 - Models made in Blender: `Models/*.fbx`. Edit one in Blender, export it over the old file (Apply Scalings: **FBX All**, Apply Transform: on)
   and choose **Space Game > Rebuild Scene**. The names of its materials are those in `Generated/Materials`; **Fabric** and **Accent** change with the chosen colour.
   `Blender/decor.py` made them: `blender --background --python Blender/decor.py -- bonsai` makes one again, without a name all of them.

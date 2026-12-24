@@ -65,6 +65,7 @@ namespace SpaceGame.EditorTools
             probe.resolution = 128;
             probe.nearClipPlane = 0.05f;
             probe.farClipPlane = 50f;
+            probe.cullingMask = ~(1 << Tether.IgnoredLayer); // not what moves around
             probe.intensity = 0.8f;
             return probe;
         }
