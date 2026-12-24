@@ -4,19 +4,12 @@ using UnityEngine;
 
 namespace SpaceGame
 {
-    /// <summary>What a part of the ship is. The numbers are saved. 1 to 3 were rooms of the ship before it was made of parts.</summary>
-    public enum RoomKind { Cockpit = 0, Room = 4, Airlock = 5, Engine = 6, Wing = 7 }
-
-    public enum Side { Front, Right, Back, Left }
-
-    public enum WallKind { Wall, Window, Door, Open, Panorama }
-
-    /// <summary>A piece of furniture in a room.</summary>
+    /// <summary>A piece of furniture.</summary>
     [Serializable]
     public sealed class FittingData
     {
         public string item;
-        [Tooltip("Relative to the room.")]
+        [Tooltip("In ship space.")]
         public Vector3 position;
         [Tooltip("Degrees. At 0 its back is to the rear of the ship.")]
         public float turn;
@@ -25,442 +18,430 @@ namespace SpaceGame
         public FittingData Copy() => (FittingData)MemberwiseClone();
     }
 
-    /// <summary>One part of the ship: a room, or something that is attached to one.</summary>
-    [Serializable]
-    public sealed class RoomData
-    {
-        public int id;
-        public RoomKind kind;
-        public string name;
-        [Tooltip("Column 0 is the middle of the ship, 1 is to its right. Row 0 is behind the cockpit, which is row -1.")]
-        public int column, row;
-        [Tooltip("In the order of Side.")]
-        public WallKind[] walls = new WallKind[4];
-        public bool skylight, glassFloor;
-        [Tooltip("Has landing gear underneath.")]
-        public bool gear;
-        public int wallStyle, floorStyle, lightStyle;
-        public List<FittingData> fittings = new List<FittingData>();
+    /// <summary>What a cell without a block is used for.</summary>
+    public enum CellUse : byte { Free, Cockpit, Part, KeepFree }
 
-        /// <summary>The player can live in it, and other parts can be attached to it.</summary>
-        public bool IsRoom => kind == RoomKind.Cockpit || kind == RoomKind.Room;
-    }
+    /// <summary>The colours of blocks by number, as in the kit.</summary>
+    public enum BlockColor { White, Silver, Grey, Graphite, Black, Red, Orange, Yellow, Sand, Brown, Green, Moss, Teal, Blue, Midnight, Purple }
 
     /// <summary>
-    /// The layout of the ship: which parts there are and what is in them. This is what gets saved.
-    /// Everything is built onto the cockpit, on a grid behind it. Only rooms carry other parts.
+    /// What the ship is built of: blocks, ready-made parts and furniture. This is what gets saved.
+    /// The cockpit is always there, and everything else is built around it.
     /// </summary>
-    [Serializable]
     public sealed class ShipPlan
     {
-        public const float RoomWidth = 4.7f, RoomLength = 3.6f;
-        /// <summary>The back wall of the cockpit, where the grid begins.</summary>
+        /// <summary>The back wall of the cockpit (m).</summary>
         public const float CockpitRear = 2f;
-        public const int MaxRows = 12, MaxColumn = 3;
-        /// <summary>One engine moves this many rooms at full speed.</summary>
-        public const int RoomsPerEngine = 4;
-        const int CurrentVersion = 2;
+        /// <summary>From one deck to the next, in cells. The ceiling of a deck is the floor of the next one.</summary>
+        public const int DeckHeight = 6;
+        /// <summary>One engine moves this many blocks at full speed.</summary>
+        public const int BlocksPerEngine = 700;
+        const int CurrentVersion = 3, CockpitWeight = 250;
 
-        static readonly Side[] AllSides = { Side.Front, Side.Right, Side.Back, Side.Left };
+        /// <summary>The cells of the cockpit, which gets smaller towards the front.</summary>
+        public static readonly CellBox[] Cockpit = { new CellBox(-5, -1, 4, 10, 7, 5), new CellBox(-4, -1, 9, 8, 6, 4), new CellBox(-2, -1, 13, 4, 3, 2) };
+        /// <summary>For the leg under the nose.</summary>
+        static readonly CellBox NoseLeg = new CellBox(-1, BlockGrid.Limits.min.y, 8, 2, -1 - BlockGrid.Limits.min.y, 3);
+        public static readonly Vector3 NoseHip = new Vector3(0f, -0.5f, 4.7f);
 
-        public int version;
-        public int nextId;
-        public List<RoomData> rooms = new List<RoomData>();
+        public readonly BlockGrid grid;
+        public readonly List<PartData> parts = new List<PartData>();
+        public readonly List<FittingData> fittings = new List<FittingData>();
+        readonly Dictionary<Vector3Int, CellUse> uses = new Dictionary<Vector3Int, CellUse>();
+
+        ShipPlan(BlockGrid grid)
+        {
+            this.grid = grid;
+            PartsChanged();
+        }
+
+        // ---------------------------------------------------------------- Cells
+
+        public CellUse UseOf(Vector3Int cell) => uses.TryGetValue(cell, out CellUse use) ? use : CellUse.Free;
+
+        /// <summary>Call it after changing the list of parts.</summary>
+        public void PartsChanged()
+        {
+            uses.Clear();
+            Mark(NoseLeg, CellUse.KeepFree);
+            foreach (PartData part in parts) Mark(part.Type.KeepFree(part), CellUse.KeepFree);
+            foreach (PartData part in parts) Mark(part.Box, CellUse.Part);
+            foreach (CellBox box in Cockpit) Mark(box, CellUse.Cockpit);
+
+            void Mark(CellBox box, CellUse use)
+            {
+                foreach (Vector3Int cell in box.Cells) uses[cell] = use;
+            }
+        }
+
+        /// <summary>Where no air gets through, besides the blocks.</summary>
+        public IEnumerable<CellBox> Sealed
+        {
+            get
+            {
+                foreach (CellBox box in Cockpit) yield return box;
+                foreach (PartData part in parts)
+                    if (part.Type.cuts) yield return part.Box;
+            }
+        }
+
+        public PartData PartAt(Vector3Int cell) => parts.Find(part => part.Box.Contains(cell));
+
+        public PartData Airlock => parts.Find(part => part.Type == ShipPart.Airlock);
+
+        /// <summary>Nobody can walk through it. The passage of a door does not count.</summary>
+        public bool IsSolid(Vector3Int cell)
+        {
+            if (grid[cell].Solid) return true;
+            CellUse use = UseOf(cell);
+            return use == CellUse.Cockpit || use == CellUse.Part && PartAt(cell).Type is ShipPart type && type != ShipPart.Door && type != ShipPart.Tether;
+        }
+
+        /// <summary>The door at the back of the cockpit works: there is a floor behind it and nothing in the way.</summary>
+        public bool CockpitDoor
+        {
+            get
+            {
+                for (int x = -1; x <= 0; x++)
+                {
+                    if (!grid[new Vector3Int(x, -1, 3)].Closes(Side.Up)) return false;
+                    for (int y = 0; y < 4; y++)
+                        if (IsSolid(new Vector3Int(x, y, 3))) return false;
+                }
+                return true;
+            }
+        }
+
+        /// <summary>The way out of the cockpit. The back wall of the cockpit is there already.</summary>
+        public static bool IsInFrontOfCockpit(Vector3Int cell) => cell.z == 3 && cell.x >= -4 && cell.x <= 3 && cell.y >= 0 && cell.y <= 4;
+
+        // ---------------------------------------------------------------- Parts
+
+        /// <summary>Why a part can't go here, or null.</summary>
+        public string Problem(PartData data)
+        {
+            ShipPart type = data.Type;
+            CellBox box = data.Box, free = type.KeepFree(data);
+            foreach (Vector3Int cell in box.Cells)
+            {
+                if (!BlockGrid.Limits.Contains(cell)) return "The ship can't get any larger here";
+                PartData there = PartAt(cell);
+                // Building an airlock moves the one that is there.
+                if (there != null && !(type == ShipPart.Airlock && there.Type == type)) return $"There is already {Article(there.Type.name)} here";
+                CellUse use = UseOf(cell);
+                if (use == CellUse.Cockpit) return "The cockpit is in the way";
+                if (use == CellUse.KeepFree && there == null && !IsOwnSpace(cell, type)) return "This space has to stay free";
+                if (!type.cuts && !grid[cell].Empty) return "There is no space here";
+            }
+            if (!IsAttached(data)) return type == ShipPart.Leg ? "Goes under the ship" : type.cuts ? "Goes into a wall" : "Goes onto the hull";
+
+            foreach (Vector3Int cell in free.Cells)
+                if (!grid[cell].Empty || UseOf(cell) == CellUse.Cockpit || UseOf(cell) == CellUse.Part && !(type == ShipPart.Airlock && PartAt(cell).Type == type))
+                    return type == ShipPart.Airlock ? "The hatch needs free space in front of it and below" :
+                        type == ShipPart.Leg ? "There has to be nothing below a leg" : "There has to be nothing behind an engine";
+            return null;
+        }
+
+        /// <summary>There is something of the ship that holds it.</summary>
+        bool IsAttached(PartData data)
+        {
+            CellBox box = data.Box;
+            foreach (Vector3Int cell in box.Cells)
+                for (int side = 0; side < 6; side++)
+                {
+                    if (data.Type == ShipPart.Leg && side != Side.Up || data.Type == ShipPart.Tether && side != Side.Opposite(data.turn)) continue;
+                    Vector3Int next = cell + Side.Out[side];
+                    if (!box.Contains(next) && (grid[next].Closes(Side.Opposite(side)) || UseOf(next) == CellUse.Cockpit)) return true;
+                }
+            return false;
+        }
+
+        /// <summary>Removes parts and ladders that nothing holds any more. The names of the parts are added to <paramref name="removed"/>.</summary>
+        public void Tidy(List<string> removed)
+        {
+            for (int i = parts.Count - 1; i >= 0; i--)
+            {
+                if (IsAttached(parts[i])) continue;
+                removed.Add(parts[i].Type.name);
+                parts.RemoveAt(i);
+                PartsChanged();
+            }
+            var loose = new List<Vector3Int>();
+            foreach (var (cell, block) in grid.All)
+                if (block.kind == BlockKind.Ladder && !grid[cell + Side.Out[block.turn]].Closes(Side.Opposite(block.turn))) loose.Add(cell);
+            foreach (Vector3Int cell in loose) grid[cell] = default;
+        }
+
+        bool IsOwnSpace(Vector3Int cell, ShipPart type)
+        {
+            if (type != ShipPart.Airlock || NoseLeg.Contains(cell)) return false;
+            return !parts.Exists(part => part.Type != type && part.Type.KeepFree(part).Contains(cell));
+        }
+
+        static string Article(string name) => ("aeiou".IndexOf(char.ToLower(name[0])) >= 0 ? "an " : "a ") + name.ToLower();
+
+        /// <summary>Check with <see cref="Problem"/> first.</summary>
+        public void Add(PartData data)
+        {
+            if (data.Type == ShipPart.Airlock && Airlock != null) Remove(Airlock);
+            if (data.Type.cuts)
+                foreach (Vector3Int cell in data.Box.Cells) grid[cell] = default;
+            parts.Add(data);
+            PartsChanged();
+        }
+
+        /// <summary>Closes the wall again if there was a door or an airlock in it.</summary>
+        public void Remove(PartData data)
+        {
+            parts.Remove(data);
+            PartsChanged();
+            if (!data.Type.cuts) return;
+
+            CellBox wall = data.Box;
+            int axis = data.turn % 2 == 0 ? 2 : 0; // across a door
+            if (data.Type == ShipPart.Airlock)
+            {
+                // Only the wall it was in, not the way out
+                int side = ShipPart.HatchSide(data.turn);
+                axis = Side.Axis(side);
+                if (side % 2 == 1) wall.min[axis] += wall.size[axis] - 1;
+                wall.size[axis] = 1;
+            }
+            Block like = Beside(wall, axis);
+            foreach (Vector3Int cell in wall.Cells)
+                if (grid[cell].Empty && UseOf(cell) == CellUse.Free) grid[cell] = like;
+        }
+
+        /// <summary>A block in the wall around an opening, to close it with more of the same.</summary>
+        Block Beside(CellBox opening, int across)
+        {
+            foreach (Vector3Int cell in opening.Cells)
+                for (int side = 0; side < 6; side++)
+                {
+                    if (Side.Axis(side) == across || side == Side.Down) continue;
+                    Block next = grid[cell + Side.Out[side]];
+                    if (next.kind == BlockKind.Hull) return next;
+                }
+            return new Block(BlockKind.Hull, (int)BlockColor.White);
+        }
+
+        // ---------------------------------------------------------------- What the ship can do
+
+        public float Thrust
+        {
+            get
+            {
+                float thrust = 0f;
+                foreach (PartData part in parts) thrust += part.Type.thrust;
+                return thrust;
+            }
+        }
+
+        /// <summary>0 to 1. Less than 1 if there are too few engines for all the blocks.</summary>
+        public float Power => Mathf.Clamp01(Thrust * BlocksPerEngine / Mathf.Max(1f, grid.Count));
+
+        /// <summary>Where the legs come out of the hull. There is one under the nose as soon as there are others.</summary>
+        public List<Vector3> Hips()
+        {
+            var hips = new List<Vector3>();
+            foreach (PartData part in parts)
+                if (part.Type == ShipPart.Leg) hips.Add(part.Box.Middle + Vector3.down * (BlockGrid.Cell * 0.5f));
+            if (hips.Count > 0) hips.Insert(0, NoseHip);
+            return hips;
+        }
+
+        /// <summary>Why the ship can't stand on its legs, or null.</summary>
+        public string LandingProblem
+        {
+            get
+            {
+                List<Vector3> feet = Hips();
+                if (feet.Count == 0) return "The ship has no landing legs";
+                Vector3 middle = CenterOfMass();
+                // Balanced if there is no direction in which all feet are on the other side
+                for (int i = 0; i < 72; i++)
+                {
+                    Vector3 direction = Quaternion.Euler(0f, i * 5f, 0f) * Vector3.forward;
+                    if (!feet.TrueForAll(foot => Vector3.Dot(foot - middle, direction) < 0.1f)) continue;
+                    return $"The ship would tip over {Towards(direction)}. Add a landing leg there";
+                }
+                return null;
+            }
+        }
+
+        static string Towards(Vector3 direction)
+        {
+            string lengthwise = direction.z > 0.38f ? "to the front" : direction.z < -0.38f ? "to the back" : "";
+            string across = direction.x > 0.38f ? "to the right" : direction.x < -0.38f ? "to the left" : "";
+            return lengthwise == "" ? across : lengthwise;
+        }
+
+        Vector3 CenterOfMass()
+        {
+            Vector3 sum = new Vector3(0f, 1f, 4.5f) * CockpitWeight;
+            float weight = CockpitWeight;
+            foreach (var (cell, block) in grid.All)
+            {
+                if (!block.Solid) continue;
+                sum += BlockGrid.Middle(cell);
+                weight++;
+            }
+            foreach (PartData part in parts)
+            {
+                sum += part.Box.Middle * part.Type.weight;
+                weight += part.Type.weight;
+            }
+            return sum / weight;
+        }
 
         // ---------------------------------------------------------------- Ships to start with
 
         /// <summary>Just the cockpit.</summary>
-        public static ShipPlan New()
+        public static ShipPlan Bare() => new ShipPlan(new BlockGrid());
+
+        /// <summary>The blocks of an empty room: floor, walls and a ceiling with lights.</summary>
+        public static IEnumerable<(Vector3Int cell, Block block)> Room(CellBox box, int color)
         {
-            var plan = new ShipPlan { version = CurrentVersion };
-            plan.Create(RoomKind.Cockpit, "Cockpit", 0, -1);
-            return plan;
+            Vector3Int last = box.size - Vector3Int.one;
+            foreach (Vector3Int cell in box.Cells)
+            {
+                Vector3Int at = cell - box.min;
+                bool wall = at.x == 0 || at.z == 0 || at.x == last.x || at.z == last.z;
+                if (at.y == 0 && !wall) yield return (cell, new Block(BlockKind.Floor, (int)BlockColor.Grey).Painted(Side.Down, color));
+                else if (at.y == last.y && !wall && IsLamp(at.x, box.size.x) && IsLamp(at.z, box.size.z)) yield return (cell, new Block(BlockKind.Light, 0));
+                else if (wall || at.y == 0 || at.y == last.y) yield return (cell, new Block(BlockKind.Hull, color));
+            }
+
+            // Every 2 m, starting from the middle
+            static bool IsLamp(int place, int size) => Mathf.Repeat(place - (size - 1) / 2 + 1, 4) < 1f || size <= 4 && place == 1;
         }
 
-        /// <summary>A small ship with everything it needs.</summary>
-        public static ShipPlan ReadyMade()
+        /// <summary>A simple ship with everything it needs.</summary>
+        public static ShipPlan Standard()
         {
-            ShipPlan plan = New();
-            RoomData cabin = plan.Add(RoomKind.Room, 0, 0, RoomPreset.Find("Empty room"));
-            cabin.name = "Cabin";
-            Furnish(cabin, ("workstation", 1.6f, -0.65f, -90f), ("locker", 1.75f, 1.05f, -90f),
-                ("armchair", -1.5f, 1.14f, 180f), ("tallplant", -1.68f, -1.3f, 0f));
-            RoomData quarters = plan.Add(RoomKind.Room, 0, 1, RoomPreset.Find("Empty room"));
-            quarters.name = "Quarters";
-            Furnish(quarters, ("bunks", -1.5f, 0f, 90f), ("drone", 1.36f, -0.6f, -90f), ("fridge", 1.62f, 0.95f, -90f));
-            plan.Add(RoomKind.Room, 0, 2, RoomPreset.Find("Engine room")).gear = true;
-            plan.Add(RoomKind.Airlock, -1, 0);
+            const int white = (int)BlockColor.White, dark = (int)BlockColor.Graphite, orange = (int)BlockColor.Orange;
+            ShipPlan plan = Bare();
+            BlockGrid grid = plan.grid;
+            var body = new CellBox(-5, -1, -14, 10, 7, 18);
+            foreach (Vector3Int cell in body.Cells)
+            {
+                Vector3Int at = cell - body.min;
+                bool side = at.x == 0 || at.x == 9, end = at.z == 0 || at.z == 9, top = at.y == 6, bottom = at.y == 0;
+                if (!side && !end && !top && !bottom) continue;
+                Block block = bottom && !side && !end ? new Block(BlockKind.Floor, (int)BlockColor.Grey) : new Block(BlockKind.Hull, white);
+                // The long edges are cut off
+                if (side && (top || bottom)) block = new Block(BlockKind.Slope, top ? white : dark, Slope.Find(top ? Side.Down : Side.Up, at.x == 0 ? Side.Right : Side.Left));
+                if (side && at.y == 1) block = block.Painted(at.x == 0 ? Side.Left : Side.Right, orange);
+                if (at.z == 9 && !side && !top && !bottom) block = new Block(BlockKind.Hull, (int)BlockColor.Silver);
+                grid[cell] = block.Painted(Side.Down, bottom ? dark : block.Color(Side.Down));
+            }
+            Fill(new CellBox(4, 2, -3, 1, 2, 6), new Block(BlockKind.Glass, 0));
+            foreach (int x in new[] { -5, 4 }) Fill(new CellBox(x, 2, -11, 1, 2, 4), new Block(BlockKind.Glass, 0));
+            Fill(new CellBox(-2, 5, -10, 4, 1, 2), new Block(BlockKind.Glass, 0));
+            foreach (int z in new[] { -12, -7, -3, 1 }) Fill(new CellBox(-1, 5, z, 2, 1, 1), new Block(BlockKind.Light, 0));
+
+            // Fins, sloping at the front
             foreach (int side in new[] { -1, 1 })
-            {
-                plan.Add(RoomKind.Wing, side, 1);
-                plan.Add(RoomKind.Engine, side, 2);
-            }
-            plan.Add(RoomKind.Engine, 0, 3);
+                for (int i = 0; i < 4; i++)
+                {
+                    int x = side < 0 ? -6 - i : 5 + i;
+                    int color = i == 3 ? orange : dark;
+                    Fill(new CellBox(x, 1, -14, 1, 1, 5 - i), new Block(BlockKind.Hull, color));
+                    grid[new Vector3Int(x, 1, -9 - i)] = new Block(BlockKind.Slope, color, Slope.Find(Side.Down, Side.Back));
+                }
+
+            Part(ShipPart.Airlock, -9, -1, -2, 0);
+            Part(ShipPart.Door, -1, 0, -5, 0);
+            Part(ShipPart.Engine, -5, 0, -20, 0);
+            Part(ShipPart.Engine, 1, 0, -20, 0);
+            Part(ShipPart.Leg, -4, -2, -13, 0);
+            Part(ShipPart.Leg, 2, -2, -13, 0);
+            Part(ShipPart.Tether, -1, 6, 1, Side.Up);
+            Part(ShipPart.Tether, -1, 6, -7, Side.Up);
+            Part(ShipPart.Tether, 0, -2, -4, Side.Down);
+            Part(ShipPart.Tether, 5, 4, -5, Side.Right);
+            Part(ShipPart.Tether, -6, 4, -6, Side.Left);
+
+            const float left = 90f, right = -90f, front = 180f, back = 0f; // the wall it has its back to
+            Item("rug", 0.4f, 0f, 0f, left, 4);
+            Item("sofa", 1.57f, 0f, -0.2f, right, 2);
+            Item("tallplant", 1.7f, 0f, 1.65f, right, 0);
+            Item("lamp", 1.78f, 0f, -1.75f, right, 0);
+            Item("galley", -1.3f, 0f, -1.64f, back, 0);
+            Item("locker", -1.5f, 0f, 1.75f, front, 0);
+            Item("bunks", -1.5f, 0f, -3.65f, left, 0);
+            Item("repair", 1.68f, 0f, -3.9f, right, 0);
+            Item("reactor", -1.45f, 0f, -5.95f, back, 0);
+            Item("drone", 0.75f, 0f, -6.02f, back, 0);
+            Item("lightswitch", 0.9f, 1.25f, -2.5f, front, 0);
             return plan;
-        }
 
-        static void Furnish(RoomData room, params (string item, float x, float z, float turn)[] fittings)
-        {
-            foreach (var (item, x, z, turn) in fittings)
-                room.fittings.Add(new FittingData { item = item, position = new Vector3(x, 0f, z), turn = turn });
-        }
-
-        RoomData Create(RoomKind kind, string name, int column, int row)
-        {
-            var room = new RoomData { id = nextId++, kind = kind, name = name, column = column, row = row };
-            rooms.Add(room);
-            return room;
-        }
-
-        // ---------------------------------------------------------------- Looking things up
-
-        public RoomData Cockpit => rooms.Find(room => room.kind == RoomKind.Cockpit);
-        public RoomData Airlock => rooms.Find(room => room.kind == RoomKind.Airlock);
-        public RoomData Get(int id) => rooms.Find(room => room.id == id);
-        public RoomData At(int column, int row) => rooms.Find(room => room.column == column && room.row == row);
-        public int Count(RoomKind kind) => rooms.FindAll(room => room.kind == kind).Count;
-        public bool HasGear => rooms.Exists(room => room.gear);
-
-        /// <summary>How fast the engines can move the ship, 0 to 1.</summary>
-        public float Power
-        {
-            get
+            void Fill(CellBox box, Block block)
             {
-                int engines = Count(RoomKind.Engine);
-                return engines == 0 ? 0f : Mathf.Clamp(engines * RoomsPerEngine / Mathf.Max(1f, Count(RoomKind.Room)), 0.25f, 1f);
+                foreach (Vector3Int cell in box.Cells) grid[cell] = block;
             }
-        }
 
-        /// <summary>Where the part's own coordinates start, in ship space: the middle of its floor.</summary>
-        public Vector3 Origin(RoomData room) => room.kind == RoomKind.Cockpit ? Vector3.zero : Origin(room.column, room.row);
+            void Part(ShipPart type, int x, int y, int z, int turn) => plan.Add(new PartData { part = type.id, cell = new Vector3Int(x, y, z), turn = turn });
 
-        public static Vector3 Origin(int column, int row) => new Vector3(column * RoomWidth, 0f, CockpitRear - (row + 0.5f) * RoomLength);
-
-        /// <summary>The part at a place in the ship, or null.</summary>
-        public RoomData RoomAt(Vector3 place) => place.z > CockpitRear
-            ? Cockpit
-            : At(Mathf.RoundToInt(place.x / RoomWidth), Mathf.FloorToInt((CockpitRear - place.z) / RoomLength));
-
-        public static Side Opposite(Side side) => (Side)(((int)side + 2) % 4);
-
-        /// <summary>The part on that side, connected or not. Null for space.</summary>
-        public RoomData Beside(RoomData room, Side side)
-        {
-            Step(side, out int column, out int row);
-            return At(room.column + column, room.row + row);
-        }
-
-        static void Step(Side side, out int column, out int row)
-        {
-            column = side == Side.Right ? 1 : side == Side.Left ? -1 : 0;
-            row = side == Side.Back ? 1 : side == Side.Front ? -1 : 0;
-        }
-
-        /// <summary>The room or the airlock on the other side of a wall. Null if the wall is on the outside.</summary>
-        public RoomData Neighbour(RoomData room, Side side)
-        {
-            RoomData other = Beside(room, side);
-            if (other == null) return null;
-            if (room.IsRoom && other.IsRoom) return other;
-            if (room.kind == RoomKind.Airlock) return other.IsRoom && Mount(room) == side ? other : null;
-            return room.IsRoom && other.kind == RoomKind.Airlock && Mount(other) == Opposite(side) ? other : null;
-        }
-
-        // ---------------------------------------------------------------- Attaching
-
-        /// <summary>The side of an airlock or a wing where the room is that carries it, or null.</summary>
-        public Side? Mount(RoomData part) => Mount(part.column, part.row);
-
-        Side? Mount(int column, int row)
-        {
-            bool left = IsRoom(column - 1, row), right = IsRoom(column + 1, row);
-            return left == right ? (Side?)null : left ? Side.Left : Side.Right;
-        }
-
-        bool IsRoom(int column, int row)
-        {
-            RoomData room = At(column, row);
-            return room != null && room.IsRoom;
-        }
-
-        /// <summary>True if a part of this kind works in this place, with everything else where it is.</summary>
-        bool Holds(RoomKind kind, int column, int row)
-        {
-            switch (kind)
-            {
-                case RoomKind.Room:
-                    return IsRoom(column, row - 1) || IsRoom(column, row + 1) || IsRoom(column - 1, row) || IsRoom(column + 1, row);
-                case RoomKind.Engine:
-                    // Nothing in its exhaust
-                    return (IsRoom(column, row - 1) || IsRoom(column - 1, row) || IsRoom(column + 1, row)) &&
-                           !rooms.Exists(other => other.column == column && other.row > row);
-                case RoomKind.Wing:
-                    return Mount(column, row) != null;
-                case RoomKind.Airlock:
-                    // The hatch needs space for the ramp
-                    Side? mount = Mount(column, row);
-                    return mount != null && !rooms.Exists(other => other.row == row && (mount == Side.Left ? other.column > column : other.column < column));
-                default:
-                    return true;
-            }
-        }
-
-        public bool CanAdd(RoomKind kind, int column, int row)
-        {
-            if (Mathf.Abs(column) > MaxColumn || row < 0 || row >= MaxRows) return false;
-            RoomData there = At(column, row);
-            if (there != null && (kind != RoomKind.Room || !CanPush(there)) || !Holds(RoomKind.Room, column, row)) return false;
-
-            // Try it out: everything has to work, also what is there already.
-            ShipPlan after = Outline();
-            after.Place(kind, null, column, row);
-            return after.Loose().Count == 0;
-        }
-
-        /// <summary>
-        /// An engine behind a room moves back when another room is put there. A room in the middle of the ship also
-        /// does, together with everything beside and behind it.
-        /// </summary>
-        bool CanPush(RoomData part) => part.kind == RoomKind.Engine
-            ? IsRoom(part.column, part.row - 1) && part.row + 1 < MaxRows
-            : part.kind == RoomKind.Room && part.column == 0 && rooms.TrueForAll(other => other.row + 1 < MaxRows);
-
-        RoomData Place(RoomKind kind, string name, int column, int row)
-        {
-            RoomData there = At(column, row);
-            foreach (RoomData part in rooms)
-                if (part == there || there != null && there.IsRoom && part.row >= row) part.row++; // pushed back
-            if (kind == RoomKind.Airlock) rooms.Remove(Airlock); // there is only one, so it moves
-            return Create(kind, name, column, row);
-        }
-
-        /// <summary>A copy that only knows where the parts are.</summary>
-        ShipPlan Outline()
-        {
-            var copy = new ShipPlan { nextId = nextId };
-            foreach (RoomData room in rooms)
-                copy.rooms.Add(new RoomData { id = room.id, kind = room.kind, column = room.column, row = room.row });
-            return copy;
-        }
-
-        // ---------------------------------------------------------------- Walls
-
-        public WallKind Wall(RoomData room, Side side) => room.walls[(int)side];
-
-        /// <summary>What a wall can be turned into, or null if something is attached to it.</summary>
-        public WallKind[] WallOptions(RoomData room, Side side)
-        {
-            if (!room.IsRoom || room.kind == RoomKind.Cockpit && side != Side.Back) return null;
-            RoomData next = Neighbour(room, side), beside = Beside(room, side);
-            if (next != null) return next.IsRoom ? new[] { WallKind.Door, WallKind.Open, WallKind.Wall } : null;
-            return beside != null && beside.kind == RoomKind.Engine ? null : new[] { WallKind.Wall, WallKind.Window, WallKind.Panorama };
-        }
-
-        public void SetWall(RoomData room, Side side, WallKind kind)
-        {
-            room.walls[(int)side] = kind;
-            RoomData next = Neighbour(room, side);
-            if (next != null) next.walls[(int)Opposite(side)] = kind;
-        }
-
-        /// <summary>Makes both sides of every wall agree, after parts have come, moved or gone.</summary>
-        void MatchWalls()
-        {
-            foreach (RoomData room in rooms)
-                foreach (Side side in AllSides)
-                {
-                    RoomData next = Neighbour(room, side);
-                    WallKind[] options = WallOptions(room, side);
-                    WallKind kind = room.walls[(int)side];
-                    if (options == null)
-                        kind = next != null ? WallKind.Door : WallKind.Wall;
-                    else if (next != null && kind != next.walls[(int)Opposite(side)] || Array.IndexOf(options, kind) < 0)
-                        kind = next != null ? WallKind.Door : side == Side.Left || side == Side.Right ? WallKind.Window : WallKind.Wall;
-                    SetWall(room, side, kind);
-                }
-        }
-
-        // ---------------------------------------------------------------- Adding and removing
-
-        /// <param name="preset">Only for a room.</param>
-        public RoomData Add(RoomKind kind, int column, int row, RoomPreset preset = null)
-        {
-            RoomData room = Place(kind, preset != null ? preset.name : kind.ToString(), column, row);
-            if (preset != null)
-            {
-                room.wallStyle = preset.wallStyle;
-                room.floorStyle = preset.floorStyle;
-                room.lightStyle = preset.lightStyle;
-                room.skylight = preset.outside == WallKind.Panorama;
-                // Presets have their entrance on the left. On the left of the ship they are mirrored.
-                float mirror = column < 0 ? -1f : 1f;
-                foreach (FittingData fitting in preset.fittings)
-                {
-                    FittingData copy = fitting.Copy();
-                    copy.position.x *= mirror;
-                    copy.turn *= mirror;
-                    room.fittings.Add(copy);
-                }
-                foreach (Side side in AllSides)
-                    SetWall(room, side, Neighbour(room, side) != null ? WallKind.Door : side == Side.Right || side == Side.Left ? preset.outside : WallKind.Wall);
-            }
-            MatchWalls();
-            return room;
-        }
-
-        /// <summary>Null if the part can be removed, otherwise the reason why not.</summary>
-        public string WhyNotRemove(RoomData room)
-        {
-            if (room.kind == RoomKind.Cockpit) return "The ship is built onto the cockpit";
-            ShipPlan after = Outline();
-            after.Remove(after.Get(room.id));
-            return after.Loose().Count == 0 ? null : "Remove what is attached to it first";
-        }
-
-        /// <summary>If nothing else is in its row, what is behind it moves forward.</summary>
-        public void Remove(RoomData room)
-        {
-            rooms.Remove(room);
-            if (!rooms.Exists(other => other.row == room.row))
-                foreach (RoomData other in rooms)
-                    if (other.row > room.row) other.row--;
-            MatchWalls();
-        }
-
-        /// <summary>Everything that is not attached to the cockpit in the right way.</summary>
-        List<RoomData> Loose()
-        {
-            var connected = new HashSet<RoomData>();
-            var open = new Stack<RoomData>();
-            open.Push(Cockpit);
-            while (open.Count > 0)
-            {
-                RoomData room = open.Pop();
-                if (!connected.Add(room)) continue;
-                foreach (Side side in AllSides)
-                {
-                    RoomData next = Beside(room, side);
-                    if (next != null && next.IsRoom) open.Push(next);
-                }
-            }
-            return rooms.FindAll(part => !(part.IsRoom ? connected.Contains(part) : Holds(part.kind, part.column, part.row)));
+            void Item(string id, float x, float y, float z, float turn, int color) =>
+                plan.fittings.Add(new FittingData { item = id, position = new Vector3(x, y, z), turn = turn, color = color });
         }
 
         // ---------------------------------------------------------------- Saving
 
-        public string ToJson() => JsonUtility.ToJson(this);
-
-        /// <summary>Reads a saved plan and repairs what does not add up. Null if it is not a plan at all.</summary>
-        /// <param name="converted">It was saved before the ship was made of parts.</param>
-        public static ShipPlan FromJson(string json, ShipKit kit, out bool converted)
+        [Serializable]
+        sealed class Record
         {
-            converted = false;
-            ShipPlan plan;
+            public int version;
+            public string blocks;
+            public List<PartData> parts;
+            public List<FittingData> fittings;
+        }
+
+        public string ToJson() => JsonUtility.ToJson(new Record { version = CurrentVersion, blocks = grid.Pack(), parts = parts, fittings = fittings });
+
+        /// <summary>Everything except the blocks, for undo.</summary>
+        public string ListsToJson() => JsonUtility.ToJson(new Record { parts = parts, fittings = fittings });
+
+        public void ListsFromJson(string json) => Take(JsonUtility.FromJson<Record>(json));
+
+        void Take(Record record)
+        {
+            parts.Clear();
+            parts.AddRange(record.parts);
+            fittings.Clear();
+            fittings.AddRange(record.fittings);
+            PartsChanged();
+        }
+
+        /// <summary>Returns null if the text is damaged, or if it is a ship from before they were built of blocks.</summary>
+        public static ShipPlan FromJson(string json, ShipKit kit, out bool old)
+        {
+            old = false;
+            Record record;
             try
             {
-                plan = JsonUtility.FromJson<ShipPlan>(json);
+                record = JsonUtility.FromJson<Record>(json);
             }
             catch (ArgumentException)
             {
                 return null;
             }
-            if (plan == null || plan.rooms == null) return null;
-            plan.rooms.RemoveAll(room => room == null);
-            if (plan.Cockpit == null) return null;
-            if (plan.version < CurrentVersion)
-            {
-                plan = plan.Convert();
-                converted = true;
-            }
+            if (record == null) return null;
+            old = record.version < CurrentVersion;
+            BlockGrid grid = old ? null : BlockGrid.Unpack(record.blocks);
+            if (grid == null) return null;
 
-            // One cockpit, one airlock, and at most one part in a place
-            RoomData cockpit = plan.Cockpit, airlock = plan.Airlock;
-            cockpit.column = 0;
-            cockpit.row = -1;
-            var places = new HashSet<(int, int)>();
-            plan.rooms.RemoveAll(room => room != cockpit && (!Enum.IsDefined(typeof(RoomKind), room.kind) || room.kind == RoomKind.Cockpit ||
-                room.kind == RoomKind.Airlock && room != airlock || Mathf.Abs(room.column) > MaxColumn || room.row < 0 || room.row >= MaxRows ||
-                !places.Add((room.column, room.row))));
-            for (List<RoomData> loose = plan.Loose(); loose.Count > 0; loose = plan.Loose())
-                plan.rooms.RemoveAll(loose.Contains);
-
-            plan.nextId = 0;
-            foreach (RoomData room in plan.rooms)
-            {
-                room.id = plan.nextId++;
-                if (room.walls == null || room.walls.Length != 4) room.walls = new WallKind[4];
-                room.gear &= room.IsRoom;
-                room.wallStyle = InRange(room.wallStyle, kit.wallStyles.Length);
-                room.floorStyle = InRange(room.floorStyle, kit.floorStyles.Length);
-                room.lightStyle = InRange(room.lightStyle, kit.lightStyles.Length);
-                if (room.fittings == null) room.fittings = new List<FittingData>();
-                room.fittings.RemoveAll(fitting => fitting == null || kit.Find(fitting.item) == null);
-                foreach (FittingData fitting in room.fittings) fitting.color = InRange(fitting.color, kit.itemColors.Length);
-            }
-            plan.MatchWalls();
+            record.parts ??= new List<PartData>();
+            record.fittings ??= new List<FittingData>();
+            record.parts.RemoveAll(part => part.Type == null || part.turn < 0 || part.turn >= part.Type.Turns);
+            record.fittings.RemoveAll(item => kit.Find(item.item) == null);
+            foreach (FittingData item in record.fittings) item.color = Mathf.Clamp(item.color, 0, kit.itemColors.Length - 1);
+            var plan = new ShipPlan(grid);
+            plan.fittings.AddRange(record.fittings);
+            foreach (PartData part in record.parts)
+                if (plan.Problem(part) == null) plan.Add(part);
             return plan;
-        }
-
-        static int InRange(int index, int count) => index >= 0 && index < count ? index : 0;
-
-        /// <summary>
-        /// The same ship, made of parts. It used to have a front cabin, a rear cabin and an engine room, with the
-        /// player's own rooms between the cabins.
-        /// </summary>
-        ShipPlan Convert()
-        {
-            const RoomKind frontCabin = (RoomKind)1, rearCabin = (RoomKind)2, engineRoom = (RoomKind)3;
-            RoomData Old(RoomKind kind) => rooms.Find(room => room.kind == kind);
-            int added = 0;
-            while (rooms.Exists(room => room.kind == RoomKind.Room && room.column == 0 && room.row == added)) added++;
-
-            ShipPlan plan = New();
-            Paint(plan.Cockpit, Old(RoomKind.Cockpit));
-            Move(frontCabin, 0, 0.84f, "Empty room");
-            foreach (RoomData room in rooms)
-            {
-                if (room.kind != RoomKind.Room) continue;
-                room.id = plan.nextId++;
-                room.row++;
-                plan.rooms.Add(room);
-            }
-            Move(rearCabin, added + 1, -2.54f, "Empty room");
-            RoomData last = Move(engineRoom, added + 2, -6.86f, "Engine room");
-            last.gear = true;
-            plan.Add(RoomKind.Airlock, -1, 0);
-            foreach (int side in new[] { -1, 1 })
-            {
-                plan.Add(RoomKind.Wing, side, added + 1);
-                plan.Add(RoomKind.Engine, side, added + 2);
-            }
-            plan.Add(RoomKind.Engine, 0, added + 3);
-            return plan;
-
-            // The old rooms had their origin in the middle of the ship. This is where their own middle was.
-            RoomData Move(RoomKind kind, int row, float middle, string preset)
-            {
-                RoomData room = plan.Create(RoomKind.Room, preset, 0, row), old = Old(kind);
-                room.fittings.AddRange(RoomPreset.Find(preset).fittings.ConvertAll(fitting => fitting.Copy()));
-                room.walls[(int)Side.Right] = room.walls[(int)Side.Left] = WallKind.Window;
-                room.walls[(int)Side.Front] = room.walls[(int)Side.Back] = WallKind.Door;
-                if (old == null) return room;
-                room.name = old.name;
-                Paint(room, old);
-                foreach (FittingData fitting in old.fittings ?? new List<FittingData>())
-                {
-                    if (fitting == null) continue;
-                    fitting.position.z -= middle;
-                    room.fittings.Add(fitting);
-                }
-                return room;
-            }
-
-            void Paint(RoomData room, RoomData old)
-            {
-                room.wallStyle = old.wallStyle;
-                room.floorStyle = old.floorStyle;
-                room.lightStyle = old.lightStyle;
-            }
         }
     }
 }

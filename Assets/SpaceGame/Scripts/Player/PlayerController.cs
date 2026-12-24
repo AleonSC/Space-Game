@@ -19,6 +19,10 @@ namespace SpaceGame
         public float jumpHeight = 0.35f;
         public float gravity = 9.81f;
 
+        [Header("In the ship")]
+        public ShipStructure structure;
+        public float climbSpeed = 2.2f;
+
         [Header("On a planet")]
         public SolarSystem space;
         public ShipFlight ship;
@@ -122,10 +126,16 @@ namespace SpaceGame
             planarVelocity = Vector3.MoveTowards(planarVelocity, wanted, acceleration * dt);
 
             float weight = Outside ? space.Nearest.gravity : gravity;
-            if (body.isGrounded || onGround)
+            if (!Outside && !ship.docking.Aboard && structure.OnLadder(transform.position))
             {
-                // Keeps the controller pressed to the floor, also down the ramp
-                verticalVelocity = Outside ? Mathf.Min(-2f, -planarVelocity.magnitude * 0.7f) : -2f;
+                // Forward goes up, or down when looking down
+                verticalVelocity = input.y * climbSpeed * (pitch > 35f ? -1f : 1f);
+                planarVelocity = Vector3.ClampMagnitude(planarVelocity, walkSpeed * 0.6f);
+            }
+            else if (body.isGrounded || onGround)
+            {
+                // Keeps the controller pressed to the floor, also down the ramp or slopes in the ship
+                verticalVelocity = Mathf.Min(-2f, -planarVelocity.magnitude * (Outside ? 0.7f : 1.1f));
                 if (GameInput.JumpPressed && !Busy) verticalVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
             }
             else

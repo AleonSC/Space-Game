@@ -5,8 +5,8 @@ using UnityEngine.UI;
 namespace SpaceGame.EditorTools
 {
     /// <summary>
-    /// Builds the cockpit with the helm, and the kit with everything that can be attached to it.
-    /// The game puts the rest of the ship together from that kit.
+    /// Builds the cockpit with the helm, and the kit with the parts and the furniture.
+    /// The game makes the rest of the ship out of blocks and that kit.
     /// </summary>
     public sealed partial class ShipBuilder
     {
@@ -43,7 +43,7 @@ namespace SpaceGame.EditorTools
         public CockpitDisplay Display { get; private set; }
         public ShipStructure Structure { get; }
         public ChaseView Chase { get; private set; }
-        public ShipyardView Yard { get; private set; }
+        public BuildCamera Outside { get; private set; }
         public WarpDrive Warp { get; }
         public LandingGear Gear { get; }
         public Docking Docking { get; }
@@ -73,8 +73,11 @@ namespace SpaceGame.EditorTools
         public void Build()
         {
             new ShipShell(assets, cockpit.walls, cockpit.hull, cockpit.glass).Build();
+            CockpitBack();
             Walls();
             BuildCockpit();
+            CockpitLights();
+            Finish(cockpit);
             BuildAirlock();
             BuildLandingGear();
             BuildDrone();
@@ -85,9 +88,10 @@ namespace SpaceGame.EditorTools
             Tether(cockpit.root, "Belly", new Vector3(0f, -0.33f, 3f), Vector3.down);
 
             Structure.kit = BuildKit();
-            Structure.stripMaterial = assets.lightStrip;
+            Structure.blocks = BuildBlocks();
             Structure.parts = Child(ship, "Parts");
-            Structure.cockpit = FinishCockpit();
+            Structure.lamps = Child(ship, "Lamps");
+            Structure.furniture = Child(ship, "Furniture");
             Structure.airlock = Airlock.module;
             Structure.player = player.GetComponent<PlayerController>();
             Structure.flight = Flight;
@@ -95,48 +99,87 @@ namespace SpaceGame.EditorTools
             Structure.windows = new[] { new Vector3(-1.87f, 1.33f, 3.54f), new Vector3(1.87f, 1.33f, 3.54f), new Vector3(0f, 1.6f, 5.2f) };
         }
 
-        RoomView FinishCockpit()
+        /// <summary>
+        /// The back wall of the cockpit, which the rest of the ship is built onto. It fills whole blocks, with a door in the middle.
+        /// </summary>
+        void CockpitBack()
         {
-            Transform root = cockpit.root;
-            var view = root.gameObject.AddComponent<RoomView>();
-            view.backs = CockpitBacks();
-            var surfaces = new List<Renderer> { Finish(cockpit) };
-            foreach (GameObject back in view.backs) surfaces.AddRange(back.GetComponentsInChildren<Renderer>(true));
-            view.surfaces = surfaces.ToArray();
-            view.strips = new Renderer[0];
-            view.lights = new[] { PointLight(root, "Light", new Vector3(0f, 1.8f, 2.9f), new Color(0.88f, 0.95f, 1f), 1.2f, 4.5f) };
-            view.fittings = Child(root, "Furniture");
+            const float rear = ShipPlan.CockpitRear, front = rear + 0.12f, half = DoorWidth * 0.5f;
+            Rect plate = Rect.MinMaxRect(-2.5f, -0.5f, 2.5f, 3f), door = Rect.MinMaxRect(-half, 0f, half, DoorHeight);
+            MeshBuilder hull = cockpit.hull;
+            var outline = new List<Vector3>();
+            foreach (Vector2 corner in new[] { plate.min, new Vector2(plate.xMax, plate.yMin), plate.max, new Vector2(plate.xMin, plate.yMax) })
+                outline.Add(new Vector3(corner.x, corner.y, front));
+            WithHole(hull, assets.hull, outline, door, Vector3.forward);
+            WithHole(cockpit.walls, assets.wall, outline.ConvertAll(point => new Vector3(point.x, point.y, rear)), door, Vector3.back);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 a = outline[i], b = outline[(i + 1) % 4], depth = Vector3.back * (front - rear);
+                hull.Quad(assets.hullDark, a, b, b + depth, a + depth, (a + b) * 0.5f - new Vector3(0f, 1.25f, front));
+            }
+
+            // What can be seen of it from the pilot's seat
+            WithHole(cockpit.walls, assets.wallDark, new List<Vector3>(ShipShell.InnerCabin(front + 0.01f).Points), door, Vector3.forward);
+            foreach (float x in new[] { -half, half })
+                cockpit.walls.Quad(assets.trim, new Vector3(x, 0f, rear), new Vector3(x, 0f, front), new Vector3(x, DoorHeight, front), new Vector3(x, DoorHeight, rear), Vector3.left * x);
+            cockpit.walls.Quad(assets.trim, new Vector3(-half, DoorHeight, rear), new Vector3(half, DoorHeight, rear), new Vector3(half, DoorHeight, front), new Vector3(-half, DoorHeight, front), Vector3.down);
+            foreach (float z in new[] { rear - 0.02f, front + 0.03f }) ShipShell.DoorTrim(cockpit.walls, assets.accent, z, half);
+
+            // A seam where the body of the cockpit comes out of it
+            Vector3[] body = ShipShell.OuterCabin(front).Points;
+            var middle = new Vector3(0f, 1.2f, front);
+            for (int i = 0; i < body.Length; i++)
+            {
+                Vector3 a = body[i], b = body[(i + 1) % body.Length];
+                hull.Extrude(assets.trim, new[] { Vector3.LerpUnclamped(middle, a, 0.97f), Vector3.LerpUnclamped(middle, b, 0.97f), Vector3.LerpUnclamped(middle, b, 1.035f), Vector3.LerpUnclamped(middle, a, 1.035f) }, Vector3.forward * 0.07f);
+            }
+
+            Block("Back Wall", plate.xMin, -half, plate.yMin, plate.yMax);
+            Block("Back Wall", half, plate.xMax, plate.yMin, plate.yMax);
+            Block("Over The Door", -half, half, DoorHeight, plate.yMax);
+            Structure.cockpitDoor = Door(cockpit.root, "Door", new Vector3(0f, 0f, (rear + front) * 0.5f), Quaternion.identity);
+
+            void Block(string name, float x0, float x1, float y0, float y1) =>
+                Solid(cockpit.collision, name, new Vector3(x0 + x1, y0 + y1, rear + front) * 0.5f, new Vector3(x1 - x0, y1 - y0, front - rear));
+        }
+
+        static void WithHole(MeshBuilder mesh, Material material, List<Vector3> outline, Rect hole, Vector3 facing)
+        {
+            List<Vector3> middle = ShipShell.Clip(ShipShell.Clip(outline, Vector3.right, hole.xMax), Vector3.left, -hole.xMin);
+            Part(ShipShell.Clip(outline, Vector3.right, hole.xMin));
+            Part(ShipShell.Clip(outline, Vector3.left, -hole.xMax));
+            Part(ShipShell.Clip(middle, Vector3.up, hole.yMin));
+            Part(ShipShell.Clip(middle, Vector3.down, -hole.yMax));
+
+            void Part(List<Vector3> points)
+            {
+                if (points.Count >= 3) mesh.Polygon(material, points, facing);
+            }
+        }
+
+        void CockpitLights()
+        {
+            var strips = new MeshBuilder();
+            strips.Box(assets.lightStrip, new Vector3(0f, 2.33f, 2.18f), new Vector3(1.3f, 0.03f, 0.08f), 0.01f);
+            Structure.cockpitStrips = new[] { LightStrips(cockpit.root, strips) };
+            Structure.cockpitLights = new[] { PointLight(cockpit.root, "Light", new Vector3(0f, 1.8f, 2.9f), new Color(0.88f, 0.95f, 1f), 1.2f, 4.5f) };
+        }
+
+        BlockView BuildBlocks()
+        {
+            var view = Child(ship, "Blocks").gameObject.AddComponent<BlockView>();
+            view.kit = Structure.kit;
+            view.lamp = PointLight(Structure.kit.transform, "Lamp", Vector3.zero, Color.white, 1.3f, 7f);
             return view;
         }
 
-        /// <summary>What the back wall of the cockpit can be, in the order of <see cref="WallKind"/>.</summary>
-        GameObject[] CockpitBacks()
-        {
-            var backs = new[]
-            {
-                End(cockpit.root, WallKind.Wall), End(cockpit.root, WallKind.Window), Partition(cockpit.root, WallKind.Door),
-                Partition(cockpit.root, WallKind.Open), End(cockpit.root, WallKind.Panorama)
-            };
-            for (int i = 0; i < backs.Length; i++)
-            {
-                // Made for the front of a room, so turn them round.
-                bool passage = i == (int)WallKind.Door || i == (int)WallKind.Open;
-                backs[i].transform.localPosition = Vector3.forward * (ShipPlan.CockpitRear + (passage ? HalfLength : EndFace));
-                backs[i].transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                backs[i].SetActive(i == 0);
-            }
-            return backs;
-        }
-
-        /// <summary>Makes the meshes. Returns the walls.</summary>
-        Renderer Finish(Module module)
+        void Finish(Module module)
         {
             Renderer hull = MeshObject(module.root, "Hull", module.hull), walls = MeshObject(module.root, "Walls", module.walls);
             MeshObject(module.root, "Fixtures", module.fixtures);
             MeshSolid(module.outside, hull);
             MeshSolid(module.outside, walls); // also the chamber of the airlock
             if (module.glass.Materials.Length > 0) MeshSolid(module.outside, Pane(module.root, module.glass));
-            return walls;
         }
 
         public Renderer Pane(Transform parent, MeshBuilder glass)
@@ -247,10 +290,6 @@ namespace SpaceGame.EditorTools
 
         // ---------------------------------------------------------------- Lights, effects and views
 
-        void Strip(MeshBuilder strips, float side, float from, float to) =>
-            strips.Box(assets.lightStrip, new Vector3(side * 1.68f, 2.1f, (from + to) * 0.5f), new Vector3(0.09f, 0.03f, to - from),
-                Quaternion.Euler(0f, 0f, side * 42f), 0.01f);
-
         public static Light PointLight(Transform parent, string name, Vector3 position, Color color, float intensity, float range)
         {
             Transform holder = Child(parent, name);
@@ -295,12 +334,12 @@ namespace SpaceGame.EditorTools
             Chase.viewPoint.localRotation = Quaternion.Euler(5f, 0f, 0f);
             Seat.chaseView = Chase;
 
-            pivot = Child(ship, "Shipyard View");
-            Yard = Structure.yardView = pivot.gameObject.AddComponent<ShipyardView>();
-            Yard.ship = Flight;
-            Yard.viewPoint = Child(pivot, "View Point");
-            Yard.lamp = PointLight(Yard.viewPoint, "Lamp", new Vector3(0f, 3f, 0f), new Color(0.95f, 0.97f, 1f), 1f, 100f);
-            pivot.gameObject.SetActive(false);
+            Transform camera = Child(ship, "Build Camera");
+            Outside = camera.gameObject.AddComponent<BuildCamera>();
+            Outside.ship = Flight;
+            Outside.cameraRig = cameraRig;
+            Outside.head = player.GetComponent<PlayerController>().head;
+            Outside.lamp = PointLight(camera, "Lamp", new Vector3(0f, 0.6f, 0f), new Color(0.95f, 0.97f, 1f), 1.6f, 45f);
         }
 
         // ---------------------------------------------------------------- Landing
@@ -354,25 +393,27 @@ namespace SpaceGame.EditorTools
         Ramp BuildRamp(Transform module)
         {
             const float width = 1.25f, slope = 28f;
-            const int count = 13;
+            const int count = 30; // enough for the longest legs
             Transform holder = Child(module, "Ramp");
             holder.localPosition = new Vector3(HatchFace + 0.03f, -0.01f, 0f);
             holder.localRotation = Quaternion.LookRotation(Quaternion.Euler(0f, 0f, slope) * Vector3.left);
 
             var ramp = holder.gameObject.AddComponent<Ramp>();
             ramp.sections = new Transform[count];
+            var mesh = new MeshBuilder();
+            mesh.Box(assets.trim, new Vector3(0f, -0.04f, 0.5f), new Vector3(width, 0.07f, 1f), 0.01f);
+            for (int i = 0; i < 3; i++)
+                mesh.Box(assets.hullDark, new Vector3(0f, -0.002f, 0.18f + i * 0.33f), new Vector3(width * 0.9f, 0.012f, 0.05f), 0.004f);
+            foreach (float side in new[] { -0.5f, 0.5f })
+                mesh.Box(assets.hullAccent, new Vector3(side * width, 0f, 0.5f), new Vector3(0.05f, 0.1f, 1f), 0.01f);
+            Mesh shared = assets.Store(mesh.ToMesh("Ramp Section"));
             for (int i = 0; i < count; i++)
             {
                 // Each a little smaller than the one before, so that they fit into each other
-                float half = width * 0.5f - i * 0.008f, top = -i * 0.006f;
-                var mesh = new MeshBuilder();
-                mesh.Box(assets.trim, new Vector3(0f, top - 0.04f, 0.5f), new Vector3(half * 2f, 0.07f, 1f), 0.01f);
-                for (int j = 0; j < 3; j++)
-                    mesh.Box(assets.hullDark, new Vector3(0f, top - 0.002f, 0.18f + j * 0.33f), new Vector3(half * 1.8f, 0.012f, 0.05f), 0.004f);
-                foreach (float side in new[] { -1f, 1f })
-                    mesh.Box(assets.hullAccent, new Vector3(side * half, top, 0.5f), new Vector3(0.05f, 0.1f, 1f), 0.01f);
                 ramp.sections[i] = Child(holder, "Section");
-                MeshObject(ramp.sections[i], null, mesh);
+                Transform model = Draw(ramp.sections[i], "Model", shared, mesh.Materials).transform;
+                model.localPosition = Vector3.down * (i * 0.004f);
+                model.localScale = new Vector3(1f - i * 0.008f, 1f, 1f);
                 ramp.sections[i].gameObject.SetActive(false);
             }
             ramp.walkway = Child(holder, "Walkway").gameObject.AddComponent<BoxCollider>();
@@ -398,26 +439,26 @@ namespace SpaceGame.EditorTools
 
         // ---------------------------------------------------------------- Helpers
 
-        public SlidingDoor Door(Transform parent, string name, Vector3 position, Quaternion rotation)
+        public SlidingDoor Door(Transform parent, string name, Vector3 position, Quaternion rotation, float width = DoorWidth, float height = DoorHeight)
         {
             Transform frame = Child(parent, name);
             frame.localPosition = position;
             frame.localRotation = rotation;
             var door = frame.gameObject.AddComponent<SlidingDoor>();
             door.player = player;
-            door.leftLeaf = DoorLeaf(frame, -1f);
-            door.rightLeaf = DoorLeaf(frame, 1f);
+            door.leftLeaf = DoorLeaf(frame, -1f, width, height);
+            door.rightLeaf = DoorLeaf(frame, 1f, width, height);
             door.sound = Sound(frame, "Audio/door.wav", 0.5f, 1f);
-            door.travel = DoorWidth * 0.5f + 0.01f;
+            door.travel = width * 0.5f + 0.01f;
             return door;
         }
 
-        Transform DoorLeaf(Transform frame, float side)
+        Transform DoorLeaf(Transform frame, float side, float width, float height)
         {
             Transform leaf = Child(frame, side < 0f ? "Left Leaf" : "Right Leaf");
-            leaf.localPosition = new Vector3(side * DoorWidth * 0.25f, DoorHeight * 0.5f, 0f);
+            leaf.localPosition = new Vector3(side * width * 0.25f, height * 0.5f, 0f);
             var mesh = new MeshBuilder();
-            var size = new Vector3(DoorWidth * 0.5f, DoorHeight, 0.08f);
+            var size = new Vector3(width * 0.5f, height, 0.08f);
             mesh.Box(assets.wall, Vector3.zero, size, 0.015f);
             foreach (float face in new[] { -1f, 1f })
             {

@@ -113,7 +113,7 @@ namespace SpaceGame.EditorTools
 
         static void BuildCatalogue(Transform canvas, Hud hud)
         {
-            Image shade = Picture(canvas, "Build Panel", null, Bottom, new Vector2(0f, 36f), new Vector2(1000f, 96f), Shade);
+            Image shade = Picture(canvas, "Build Panel", null, Bottom, new Vector2(0f, 36f), new Vector2(1180f, 100f), Shade);
             hud.buildPanel = shade.gameObject;
             hud.catalogue = OverlayLabel(shade.transform, "Catalogue", 24, TextAnchor.MiddleCenter);
             hud.catalogue.lineSpacing = 1.25f;
@@ -134,52 +134,6 @@ namespace SpaceGame.EditorTools
             hud.logText.horizontalOverflow = HorizontalWrapMode.Wrap;
             Place(hud.logText.rectTransform, new Vector2(0f, 1f), new Vector2(30f, -60f), new Vector2(700f, 180f));
             shade.gameObject.SetActive(false);
-        }
-
-        /// <summary>The map of the ship for adding rooms.</summary>
-        public static DeckPlan BuildDeckPlan(Hud hud)
-        {
-            var plan = hud.gameObject.AddComponent<DeckPlan>();
-            plan.hud = hud;
-
-            var panel = (RectTransform)new GameObject("Deck Plan", typeof(RectTransform)).transform;
-            panel.SetParent(hud.transform, false);
-            Stretch(panel);
-            plan.panel = panel.gameObject;
-
-            // The ship is in view between the two columns.
-            var dark = new Color(0f, 0.02f, 0.04f, 0.78f);
-            const float listWidth = 400f, mapWidth = 780f;
-            Image list = Picture(panel, "Parts", null, Vector2.zero, Vector2.zero, new Vector2(listWidth, 0f), dark);
-            list.rectTransform.anchorMax = new Vector2(0f, 1f);
-            plan.status = OverlayLabel(list.transform, "Status", 18, TextAnchor.UpperLeft);
-            Place(plan.status.rectTransform, new Vector2(0f, 1f), new Vector2(40f, -36f), new Vector2(listWidth - 60f, 140f));
-            plan.details = OverlayLabel(list.transform, "Details", 22, TextAnchor.UpperLeft);
-            plan.details.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Place(plan.details.rectTransform, new Vector2(0f, 1f), new Vector2(40f, -190f), new Vector2(listWidth - 70f, 560f));
-
-            Image map = Picture(panel, "Map", null, new Vector2(1f, 0f), Vector2.zero, new Vector2(mapWidth, 0f), dark);
-            map.rectTransform.anchorMax = Vector2.one;
-            plan.map = map.rectTransform;
-            int most = ShipPlan.MaxRows * (ShipPlan.MaxColumn * 2 + 1) + 1; // every place there is, and the cockpit
-            plan.cells = new Image[most];
-            plan.labels = new Text[most];
-            for (int i = 0; i < most; i++)
-            {
-                plan.cells[i] = Picture(map.transform, "Part", null, Center, Vector2.zero, plan.cellSize, Color.white);
-                Text label = Label(plan.cells[i].transform, "Name", 15, TextAnchor.MiddleCenter);
-                label.color = new Color(0.9f, 0.96f, 1f);
-                Stretch(label.rectTransform);
-                plan.labels[i] = label;
-            }
-            plan.hereMarker = Picture(map.transform, "You Are Here", "dot", Center, Vector2.zero, new Vector2(12f, 12f), new Color(1f, 0.7f, 0.3f)).rectTransform;
-            plan.pointer = Picture(map.transform, "Pointer", "dot", Center, Vector2.zero, new Vector2(16f, 16f), Color.white).rectTransform;
-
-            // Over everything else except messages and the pause screen
-            panel.SetSiblingIndex(hud.blackout.transform.GetSiblingIndex());
-            hud.help.transform.SetSiblingIndex(panel.GetSiblingIndex());
-            panel.gameObject.SetActive(false);
-            return plan;
         }
 
         static void BuildPausePanel(Transform canvas, Hud hud)

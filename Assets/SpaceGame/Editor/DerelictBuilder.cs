@@ -72,6 +72,9 @@ namespace SpaceGame.EditorTools
             public Matrix4x4 Frame => Matrix4x4.TRS(origin, turn, Vector3.one);
         }
 
+        /// <summary>The walls of a room, going round to the right.</summary>
+        enum Side { Front, Right, Back, Left }
+
         sealed class Room
         {
             public string name;
@@ -557,7 +560,7 @@ namespace SpaceGame.EditorTools
         }
 
         /// <summary>The same thing after years without anybody to look after it.</summary>
-        Material[] Worn(Material[] materials) => RoomView.Swap(materials,
+        Material[] Worn(Material[] materials) => Fitting.Swap(materials,
             assets.wall, style.wall, assets.wallDark, style.dark, assets.floor, style.floor, assets.accent, style.accent, assets.fabric, style.fabric,
             assets.screen, assets.deadScreen, assets.reactor, assets.deadScreen, assets.lightStrip, assets.deadScreen, assets.growGlow, assets.deadScreen,
             assets.lampGlow, assets.deadScreen, assets.water, assets.deadScreen, assets.leaf, assets.deadLeaf);

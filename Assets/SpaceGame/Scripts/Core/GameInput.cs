@@ -13,7 +13,7 @@ namespace SpaceGame
         static InputAction move, lookMouse, lookStick, sprint, jump, interact;
         static InputAction steerStick, throttle, strafeX, strafeY, roll, boost, allStop, freeLook, view, nextTarget, warp, land;
         static InputAction reel;
-        static InputAction build, place, cancel, turn, paint, remove, undo, deckPlan, newShip;
+        static InputAction build, place, cancel, turn, paint, remove, undo, buildView, newShip, swap, pick;
         static InputAction wheel, nextItem, previousItem, nextGroup, previousGroup;
         static InputAction pause, help;
         static int interactConsumedFrame;
@@ -51,12 +51,16 @@ namespace SpaceGame
         // Building
         public static bool BuildPressed => build.WasPressedThisFrame();
         public static bool PlacePressed => place.WasPressedThisFrame();
+        public static bool PlaceHeld => place.IsPressed();
         public static bool CancelPressed => cancel.WasPressedThisFrame();
         public static bool TurnPressed => turn.WasPressedThisFrame();
         public static bool PaintPressed => paint.WasPressedThisFrame();
         public static bool RemovePressed => remove.WasPressedThisFrame();
+        public static bool RemoveHeld => remove.IsPressed();
         public static bool UndoPressed => undo.WasPressedThisFrame();
-        public static bool DeckPlanPressed => deckPlan.WasPressedThisFrame();
+        public static bool BuildViewPressed => buildView.WasPressedThisFrame();
+        public static bool SwapPressed => swap.WasPressedThisFrame();
+        public static bool PickPressed => pick.WasPressedThisFrame();
         public static bool NewShipPressed => newShip.WasPressedThisFrame();
         /// <summary>1 for the next, -1 for the previous, 0 for no change.</summary>
         public static int NextGroup => Step(nextGroup, previousGroup, 0f);
@@ -132,8 +136,11 @@ namespace SpaceGame
             paint = Button("Paint", "<Keyboard>/c", "<Gamepad>/leftShoulder");
             remove = Button("Remove", "<Keyboard>/x", "<Gamepad>/buttonNorth");
             undo = Button("Undo", "<Keyboard>/z", "<Gamepad>/dpad/down");
-            deckPlan = Button("Deck Plan", "<Keyboard>/tab", "<Gamepad>/buttonWest");
-            newShip = Button("New Ship", "<Keyboard>/n", "<Gamepad>/leftStickPress");
+            buildView = Button("Build View", "<Keyboard>/tab", "<Gamepad>/buttonWest");
+            newShip = Button("New Ship", "<Keyboard>/n");
+            Together(newShip, "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder");
+            swap = Button("Swap", "<Keyboard>/f", "<Gamepad>/leftStickPress");
+            pick = Button("Pick", "<Mouse>/middleButton");
             wheel = map.AddAction("Wheel", InputActionType.Value, "<Mouse>/scroll/y");
             nextItem = Button("Next Item", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right");
             previousItem = Button("Previous Item", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left");

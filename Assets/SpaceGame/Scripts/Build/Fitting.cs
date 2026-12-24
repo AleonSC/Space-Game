@@ -22,6 +22,9 @@ namespace SpaceGame
         /// <summary>What this copy was made from. Null on the original in the kit.</summary>
         public FittingData Data { get; private set; }
 
+        /// <summary>The colour that is shown.</summary>
+        public int Color { get; private set; }
+
         public Bounds Extent
         {
             get
@@ -32,32 +35,26 @@ namespace SpaceGame
             }
         }
 
+        /// <summary>Colours only change the first time.</summary>
         public void Show(FittingData data, ShipKit kit)
         {
             Data = data;
+            Color = data.color;
             transform.localPosition = data.position;
             transform.localRotation = Quaternion.Euler(0f, data.turn, 0f);
             ItemColor from = kit.itemColors[0], to = kit.itemColors[data.color];
             foreach (Renderer part in GetComponentsInChildren<Renderer>())
-                part.sharedMaterials = RoomView.Swap(part.sharedMaterials, from.fabric, to.fabric, from.accent, to.accent);
+                part.sharedMaterials = Swap(part.sharedMaterials, from.fabric, to.fabric, from.accent, to.accent);
         }
 
-        /// <summary>Turns this copy into a see-through preview that nothing bumps into.</summary>
-        public void MakeGhost()
+        /// <summary>A copy of the list with materials replaced. They are given in pairs: old, new, old, new...</summary>
+        public static Material[] Swap(Material[] materials, params Material[] pairs)
         {
-            foreach (Collider part in GetComponentsInChildren<Collider>()) part.enabled = false;
-            foreach (Light part in GetComponentsInChildren<Light>()) part.enabled = false;
-            foreach (Canvas part in GetComponentsInChildren<Canvas>()) part.enabled = false;
-        }
-
-        public void SetMaterial(Material material)
-        {
-            foreach (Renderer part in GetComponentsInChildren<Renderer>())
-            {
-                Material[] materials = part.sharedMaterials;
-                for (int i = 0; i < materials.Length; i++) materials[i] = material;
-                part.sharedMaterials = materials;
-            }
+            var result = (Material[])materials.Clone();
+            for (int i = 0; i < result.Length; i++)
+                for (int j = 0; j < pairs.Length; j += 2)
+                    if (materials[i] == pairs[j]) result[i] = pairs[j + 1];
+            return result;
         }
     }
 }

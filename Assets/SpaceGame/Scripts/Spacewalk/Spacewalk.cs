@@ -45,6 +45,8 @@ namespace SpaceGame
         public bool Tethered => tether.Spot != null;
         /// <summary>0 is a clear view, 1 is a black screen.</summary>
         public float Blackout { get; private set; }
+        /// <summary>The player is walking around where there is no air. Set by <see cref="LifeSupport"/>.</summary>
+        public bool NoAir { get; set; }
 
         CharacterController body;
         Vector3 velocity;
@@ -62,6 +64,7 @@ namespace SpaceGame
             walkCenter = body.center;
             lampIntensity = helmetLamp.intensity;
             helmetLamp.enabled = false;
+            Refill();
         }
 
         /// <param name="spot">Null to float around freely.</param>
@@ -129,7 +132,7 @@ namespace SpaceGame
             if (GameSession.Paused || dt <= 0f) return;
             if (!Active)
             {
-                Blackout = Mathf.MoveTowards(Blackout, 0f, dt / 1.5f);
+                BreatheInShip(dt);
                 return;
             }
 
@@ -150,6 +153,17 @@ namespace SpaceGame
             bool stranded = Fuel <= 0f && GameInput.Reel && velocity.magnitude < 0.15f;
             Blackout = Mathf.MoveTowards(Blackout, !awake || stranded ? 1f : 0f, dt / 3f);
             if (Blackout >= 1f) NeedsRescue?.Invoke();
+        }
+
+        void BreatheInShip(float dt)
+        {
+            const float refillSeconds = 4f;
+            Oxygen = NoAir ? Mathf.Max(0f, Oxygen - dt) : Mathf.Min(oxygenSeconds, Oxygen + oxygenSeconds / refillSeconds * dt);
+            bool fainting = NoAir && Oxygen <= 0f;
+            Blackout = Mathf.MoveTowards(Blackout, fainting ? 1f : 0f, dt / (fainting ? 3f : 1.5f));
+            if (breathingSound.isPlaying == NoAir) return;
+            if (NoAir) breathingSound.Play();
+            else breathingSound.Stop();
         }
 
         void Look(float dt)

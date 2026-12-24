@@ -6,7 +6,6 @@ namespace SpaceGame.EditorTools
     /// <summary>
     /// The double-walled body of the cockpit. Two octagonal tubes, inner and outer, run through a series of
     /// cross-sections along Z. Any panel between two sections can hold a window.
-    /// Rooms are made of the same panels.
     /// </summary>
     public sealed class ShipShell
     {
@@ -189,27 +188,6 @@ namespace SpaceGame.EditorTools
                     solid.Quad(material, patch.At(u[i], v[j]), patch.At(u[i + 1], v[j]),
                         patch.At(u[i + 1], v[j + 1]), patch.At(u[i], v[j + 1]), facing);
                 }
-        }
-
-        /// <summary>
-        /// Half of a wall across the ship, as seen from one of the two rooms it separates.
-        /// <paramref name="side"/> is the direction of that room along Z.
-        /// </summary>
-        public static void Bulkhead(MeshBuilder solid, AssetLibrary assets, float z, float side, bool doorway)
-        {
-            const float thickness = 0.12f;
-            var outline = new List<Vector3>(new Section(z + side * thickness * 0.5f, 1.62f, 2.02f, 1.42f, -0.02f, 0.4f, 1.86f, 2.42f).Points);
-            Vector3 depth = Vector3.forward * thickness;
-            if (!doorway)
-            {
-                solid.Extrude(assets.wallDark, outline, depth);
-                return;
-            }
-            float half = ShipBuilder.DoorWidth * 0.5f, top = ShipBuilder.DoorHeight;
-            solid.Extrude(assets.wallDark, Clip(outline, Vector3.right, -half), depth);
-            solid.Extrude(assets.wallDark, Clip(outline, Vector3.left, -half), depth);
-            solid.Extrude(assets.wallDark, Clip(Clip(Clip(outline, Vector3.right, half), Vector3.left, half), Vector3.down, -top), depth);
-            DoorTrim(solid, assets.accent, z + side * (thickness + 0.02f), half);
         }
 
         /// <summary>Trim round a doorway in a wall, centred on X.</summary>

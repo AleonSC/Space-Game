@@ -22,22 +22,24 @@ namespace SpaceGame
         public Hud hud;
         public CameraRig cameraRig;
         public Light[] lamps;
-        [Tooltip("Stays above the last legs.")]
+        [Tooltip("Stays under the ship, at the last legs.")]
         public Transform bellyLamp;
         public AudioSource servo, touchdown;
 
         [Tooltip("Can start to land from this high above the ground (m).")]
         public float highest = 5000f;
-        [Tooltip("The floor of the ship ends up this far above the highest ground under it (m).")]
-        public float floorHeight = 1.15f;
+        [Tooltip("The bottom of the ship ends up this far above the highest ground under it (m).")]
+        public float clearance = 0.65f;
         [Tooltip("m/s²")]
         public float thrust = 45f;
         public float fastest = 220f;
         [Tooltip("Degrees per second.")]
         public float levelSpeed = 40f;
 
-        [Tooltip("The size of the place for the ramp, from the hatch (m).")]
-        public Vector2 rampSpace = new Vector2(10.5f, 2.6f);
+        [Tooltip("The width of the place for the ramp (m).")]
+        public float rampWidth = 2.6f;
+        [Tooltip("How far the ramp goes down for each metre (m).")]
+        public float rampSlope = 0.53f;
 
         /// <summary>There are none without landing gear.</summary>
         [NonSerialized] public LandingLeg[] legs = new LandingLeg[0];
@@ -49,6 +51,8 @@ namespace SpaceGame
         Vector3 heading;
         int tried;
         float bestSpread;
+        float floorHeight; // of the ship's origin above the highest ground under it
+        string problem;    // why it can't stand on its legs
         float extended;
 
         /// <summary>The ship is landing, landed or taking off, and flies by itself.</summary>
@@ -62,17 +66,26 @@ namespace SpaceGame
 
         void Awake() => ShowLamps(false);
 
-        /// <summary>Called when the parts of the ship have changed.</summary>
+        /// <summary>Called when the ship has another shape.</summary>
+        /// <param name="whole">Around the ship without its legs.</param>
         /// <param name="airlock">Its hatch is on its left. Null if there is none.</param>
-        public void Fit(Rect outline, Transform airlock)
+        /// <param name="problem">Why the ship can't stand on its legs, or null.</param>
+        public void Fit(Bounds whole, Transform airlock, string problem)
         {
+            this.problem = problem;
+            floorHeight = clearance - whole.min.y;
+            bellyLamp.localPosition = new Vector3(0f, whole.min.y - 0.3f, legs.Length > 0 ? legs[legs.Length - 1].transform.localPosition.z : 0f);
             footprint.Clear();
-            footprint.Add(outline);
+            footprint.Add(Rect.MinMaxRect(whole.min.x, whole.min.z, whole.max.x, whole.max.z));
             if (airlock != null)
             {
-                Vector3 door = airlock.localPosition, outward = airlock.localRotation * Vector3.left;
-                var middle = new Vector2(door.x + outward.x * (ShipPlan.RoomWidth * 0.5f + rampSpace.x * 0.5f), door.z);
-                footprint.Add(new Rect(middle - rampSpace * 0.5f, rampSpace));
+                // Long enough for the ramp to get down to the lowest ground that it lands on
+                Vector3 outward = airlock.localRotation * Vector3.left, hatch = airlock.localPosition + outward * 2.35f;
+                float length = (hatch.y + floorHeight + StillFlat) / rampSlope;
+                Vector3 end = hatch + outward * length, half = airlock.localRotation * Vector3.forward * (rampWidth * 0.5f);
+                Vector3 low = Vector3.Min(Vector3.Min(hatch - half, hatch + half), Vector3.Min(end - half, end + half));
+                Vector3 high = Vector3.Max(Vector3.Max(hatch - half, hatch + half), Vector3.Max(end - half, end + half));
+                footprint.Add(Rect.MinMaxRect(low.x, low.z, high.x, high.z));
             }
             if (Landed) Settle();
         }
@@ -120,7 +133,8 @@ namespace SpaceGame
         {
             string problem =
                 ship.tesseract.Inside || ship.Caught ? "There is no ground here." :
-                !Installed ? "The ship has no landing gear. Press F to stand up, then B to build it." :
+                !Installed ? "The ship has no landing legs. Press F to stand up, then B to build some." :
+                this.problem != null ? this.problem + "." :
                 !ship.EnginesOnline ? ship.EngineProblem :
                 space.Altitude(ship.Position) > highest ? $"Too high to land. Get closer than {Hud.FormatDistance(highest)} to a planet." : null;
             if (problem != null)
@@ -289,12 +303,12 @@ namespace SpaceGame
                     return;
                 }
                 position += velocity * dt;
-                if (aside > 3f) StayAbove(ref position, ref velocity, up);
+                if (aside > 3f) StayAbove(ref position, ref velocity, up, tilt);
                 return;
             }
             velocity = Vector3.MoveTowards(velocity, wanted, Braking(here, up, velocity) * dt);
             position += velocity * dt;
-            if (state == State.Searching) StayAbove(ref position, ref velocity, up);
+            if (state == State.Searching) StayAbove(ref position, ref velocity, up, tilt);
         }
 
         /// <summary>As hard as it takes. The pilot may come in much too fast.</summary>
@@ -304,9 +318,10 @@ namespace SpaceGame
             return Mathf.Max(thrust, velocity.magnitude, falling * falling / Mathf.Max(1f, Room(here) - 5f));
         }
 
-        void StayAbove(ref Vector3 position, ref Vector3 velocity, Vector3 up)
+        void StayAbove(ref Vector3 position, ref Vector3 velocity, Vector3 up, float tilt)
         {
-            float missing = ship.hullRadius + 1f - Room(position - planet.Body.Center);
+            float needed = Mathf.Lerp(floorHeight + 2.5f, ship.Reach + 1f, tilt / 45f);
+            float missing = needed - Room(position - planet.Body.Center);
             if (missing <= 0f) return;
             position += up * missing;
             velocity -= up * Mathf.Min(0f, Vector3.Dot(velocity, up));

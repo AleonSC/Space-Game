@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace SpaceGame
 {
     /// <summary>
-    /// The console to fly the <see cref="Drone"/> from, with its launch tube. The player puts it in a room.
+    /// The console to fly the <see cref="Drone"/> from, with its launch tube. The player puts it in the ship.
     /// </summary>
     public class DroneStation : Interactable
     {
@@ -16,7 +16,7 @@ namespace SpaceGame
         public Text status;
         [Tooltip("How far it is lifted until it is out of sight (m).")]
         public float tube = 1.4f;
-        [Tooltip("Just above the roof of the ship (m).")]
+        [Tooltip("Just above the ship over this station (m). Set by the ship.")]
         public float roof = 3.4f;
 
         Vector3 pad;

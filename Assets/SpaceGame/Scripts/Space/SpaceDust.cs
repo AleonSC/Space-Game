@@ -101,9 +101,9 @@ namespace SpaceGame
 
         bool InsideShip(Vector3 point)
         {
-            Rect outline = ship.Outline;
-            return Mathf.Abs(point.y) < 4f && point.x > outline.xMin - clearance && point.x < outline.xMax + clearance &&
-                   point.z > outline.yMin - clearance && point.z < outline.yMax + clearance;
+            Bounds whole = ship.Shape.whole;
+            Vector3 offset = point - whole.center, reach = whole.extents + Vector3.one * clearance;
+            return Mathf.Abs(offset.x) < reach.x && Mathf.Abs(offset.y) < reach.y && Mathf.Abs(offset.z) < reach.z;
         }
     }
 }

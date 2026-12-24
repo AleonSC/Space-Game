@@ -83,10 +83,11 @@ namespace SpaceGame
             "WASD  walk\nShift  sprint\nSpace  jump\nF  use\nH  hide help";
 
         const string BuildHelp =
-            "BUILDING\nMouse wheel  furniture\nQ / E  category\nClick  place, move\nR  turn\nC  colour, paint\nX  remove\nZ  undo\n" +
-            "Tab  deck plan, build the ship\nB  done\nH  hide help";
-        const string PlanHelp =
-            "Mouse wheel  choose a part\nMouse / WASD  choose a place\nClick  build\nX  remove\nZ  undo\nQ / E  turn the ship\nN  new ship\nTab  inside, to furnish\nB  done";
+            "BUILDING\nMouse wheel  choose\nQ / E  category\nClick  build, move\nHold click  build an area\nX  remove, hold for an area\nR  turn\nC  colour\nZ  undo\n" +
+            "Tab  fly around the ship\nN  new ship\nB  done\nH  hide help";
+        const string BuildOutsideHelp =
+            "BUILDING\nWASD  fly\nSpace / Ctrl  up, down\nShift  faster\nMouse wheel  choose\nQ / E  category\nClick  build, move\nHold click  build an area\n" +
+            "X  remove, hold for an area\nR  turn\nC  colour\nZ  undo\nTab  back on foot\nN  new ship\nB  done\nH  hide help";
 
         const string SuitHelp =
             "WASD  thrust\nSpace / Ctrl  up, down\nMouse  look\nQ / E  roll\nX  brake\nR  reel in, no fuel\nF  clip on, use\nH  hide help";
@@ -131,32 +132,32 @@ namespace SpaceGame
             if (OpenLog != null && (OpenLog.transform.position - view.transform.position).magnitude > ReadingDistance) ShowLog(null);
             bool flying = seat.Occupied;
             bool outside = spacewalk.Active;
-            bool planning = building.deckPlan.IsOpen, decorating = building.Active && !planning;
+            bool decorating = building.Active;
             pausePanel.SetActive(GameSession.Paused);
-            crosshair.SetActive(!flying && !planning && !drone.InUse);
+            crosshair.SetActive(!flying && !drone.InUse);
             dronePanel.SetActive(drone.Controlled);
             ShowInterference();
             buildPanel.SetActive(decorating);
             catalogue.text = building.Catalogue;
             flightPanel.SetActive(flying);
-            suitPanel.SetActive(outside);
+            suitPanel.SetActive(outside || spacewalk.NoAir);
             blackout.color = tesseract.Whiteout > 0f
                 ? new Color(1f, 0.97f, 0.91f, Mathf.SmoothStep(0f, 1f, tesseract.Whiteout))
                 : new Color(0f, 0f, 0f, Mathf.SmoothStep(0f, 1f, spacewalk.Blackout));
 
             if (GameInput.HelpPressed) showHelp = !showHelp;
-            help.text = !showHelp || drone.InUse && !drone.Controlled ? "" : drone.Controlled ? DroneHelp : flying ? FlightHelp : outside ? spacewalk.Tethered ? SuitHelp : StationHelp : planning ? PlanHelp : decorating ? BuildHelp : player.Outside || ship.docking.Aboard ? GroundHelp : FootHelp;
+            help.text = !showHelp || drone.InUse && !drone.Controlled ? "" : drone.Controlled ? DroneHelp : flying ? FlightHelp : outside ? spacewalk.Tethered ? SuitHelp : StationHelp : decorating ? building.outside.Active ? BuildOutsideHelp : BuildHelp : player.Outside || ship.docking.Aboard ? GroundHelp : FootHelp;
 
             Interactable usable = interactor.Current;
             prompt.text = decorating ? building.Prompt : usable != null ? $"[F]  {usable.Prompt}" : flying ? FlightPrompt() : "";
-            beaconCount.text = planning ? "" : ship.docking.Open ? $"{ship.docking.Station.label.ToUpper()}\n{ship.docking.Station.Goal}" :
+            beaconCount.text = decorating ? building.Status : ship.docking.Open ? $"{ship.docking.Station.label.ToUpper()}\n{ship.docking.Station.Goal}" :
                 $"BEACONS  {mission.Recovered}/{mission.Total}\nDERELICTS  {Derelict.CountSalvaged()}/{Derelict.All.Count}";
 
             messageTime -= Time.deltaTime;
             message.canvasRenderer.SetAlpha(Mathf.Clamp01(messageTime));
 
             if (flying) UpdateFlight();
-            if (outside) UpdateSuit();
+            if (outside || spacewalk.NoAir) UpdateSuit();
             if (drone.Controlled) UpdateDrone();
             if (player.AtLimit && !atLimit) ShowMessage("This is as far as you can go on foot.", 4f);
             atLimit = player.AtLimit;
@@ -164,7 +165,9 @@ namespace SpaceGame
             NavPoint target = mission.Target;
             Vector3 eye = view.transform.position, hatch = airlock.outerDoor.transform.position + Vector3.up;
             Beacon beacon = drone.Controlled ? mission.FindBeacon(eye, FindsBeacons) : null;
-            if (flying && target != null)
+            if (building.Leak is Vector3 leak)
+                marker.Show(view, building.structure.transform.TransformPoint(leak), "Air gets out here");
+            else if (flying && target != null)
                 marker.Show(view, target.transform.position, $"{target.label}\n{FormatDistance(target.Distance)}");
             else if (beacon != null)
                 marker.Show(view, beacon.transform.position, $"{beacon.Label}\n{FormatDistance((beacon.transform.position - eye).magnitude)}");
@@ -213,11 +216,11 @@ namespace SpaceGame
             fuelLabel.text = $"RCS FUEL  {fuel * 100f:0}%";
 
             Tether tether = spacewalk.tether;
-            tetherLabel.text = spacewalk.Tethered ? $"TETHER  {tether.Spot.label}  {Mathf.Min(tether.PaidOut, tether.length):0.0} / {tether.length:0} m" : "";
-            tetherLabel.color = tether.PaidOut < tether.length - 0.5f ? Normal : Danger;
+            tetherLabel.text = spacewalk.NoAir ? "NO AIR HERE" : spacewalk.Tethered ? $"TETHER  {tether.Spot.label}  {Mathf.Min(tether.PaidOut, tether.length):0.0} / {tether.length:0} m" : "";
+            tetherLabel.color = !spacewalk.NoAir && tether.PaidOut < tether.length - 0.5f ? Normal : Danger;
 
-            if (oxygenBefore > 60f && oxygen <= 60f) ShowMessage("One minute of oxygen left. Head back to the airlock.", 5f);
-            else if (oxygenBefore > 20f && oxygen <= 20f) ShowMessage("Oxygen critical. Get inside now.", 5f);
+            if (oxygenBefore > 60f && oxygen <= 60f) ShowMessage($"One minute of oxygen left. Head back to the {(spacewalk.NoAir ? "cockpit" : "airlock")}.", 5f);
+            else if (oxygenBefore > 20f && oxygen <= 20f) ShowMessage(spacewalk.NoAir ? "Oxygen critical. Get to the cockpit now." : "Oxygen critical. Get inside now.", 5f);
             else if (fuelBefore > 0f && fuel <= 0f) ShowMessage(spacewalk.Tethered ? "RCS fuel empty. Hold R and the ship will reel you in." : "RCS fuel empty. Hold R to get back to the ship.", 5f);
             oxygenBefore = oxygen;
             fuelBefore = fuel;

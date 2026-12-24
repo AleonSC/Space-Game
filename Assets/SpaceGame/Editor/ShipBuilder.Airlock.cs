@@ -4,13 +4,16 @@ using UnityEngine.UI;
 namespace SpaceGame.EditorTools
 {
     /// <summary>
-    /// The airlock. It is made as if it was on the left of a room: its origin is on the floor, in the doorway to that room.
+    /// The airlock. It is made as if it was in the left wall of the ship: its origin is on the floor, in the doorway to the
+    /// ship. It fits into the cells it takes up, from its collar in the wall to the handrails at the hatch.
     /// </summary>
     public sealed partial class ShipBuilder
     {
         // Walls of the module along X, from the doorway outwards
-        const float ChamberInner = -0.08f, ChamberOuter = -1.92f, HatchFace = -2.16f;
-        const float ChamberHalf = 0.9f, ChamberHeight = 2.2f, ModuleHalf = 1.2f;
+        const float ChamberInner = -0.12f, ChamberOuter = -2.08f, HatchFace = -2.32f;
+        const float ChamberHalf = 0.9f, ChamberHeight = 2.2f;
+        // The collar, which takes the place of blocks in the wall
+        const float CollarHalf = 1.25f, CollarBottom = -0.5f, CollarTop = 3f, CollarDepth = -0.5f;
 
         public Airlock Airlock { get; private set; }
 
@@ -23,15 +26,15 @@ namespace SpaceGame.EditorTools
             AirlockCollision(module.collision);
 
             Quaternion sideways = Quaternion.Euler(0f, 90f, 0f);
-            SlidingDoor inner = Door(root, "Inner Door", Vector3.zero, sideways);
+            SlidingDoor inner = Door(root, "Inner Door", new Vector3(ChamberInner * 0.5f, 0f, 0f), sideways);
             SlidingDoor outer = Door(root, "Hatch", new Vector3((ChamberOuter + HatchFace) * 0.5f, 0f, 0f), sideways);
             outer.mode = DoorMode.Closed;
 
-            // On the sloping wall over the doorway in the room
-            Quaternion slope = Quaternion.LookRotation(new Vector3(-0.55f, 0.6f, 0f), Vector3.up);
-            var middle = new Vector3(HalfWidth - (PortalFace + 1.4f) * 0.5f, (PortalTop + 2.4f) * 0.5f, 0f);
-            module.fixtures.Box(assets.console, middle, new Vector3(0.95f, 0.2f, 0.05f), slope, 0.01f);
-            Text sign = ScreenText(root, "Sign", middle + slope * Vector3.back * 0.03f, slope, new Vector2(0.9f, 0.16f));
+            // Over the door, in the ship
+            Quaternion facing = Quaternion.LookRotation(Vector3.left);
+            var middle = new Vector3(0.02f, 2.32f, 0f);
+            module.fixtures.Box(assets.console, middle, new Vector3(0.95f, 0.2f, 0.05f), facing, 0.01f);
+            Text sign = ScreenText(root, "Sign", middle + facing * Vector3.back * 0.03f, facing, new Vector2(0.9f, 0.16f));
             sign.text = "<size=120>AIRLOCK</size>";
             sign.alignment = TextAnchor.MiddleCenter;
 
@@ -82,11 +85,12 @@ namespace SpaceGame.EditorTools
             walls.Quad(assets.wallDark, new Vector3(low.x, high.y, low.z), new Vector3(high.x, high.y, low.z), high, new Vector3(low.x, high.y, high.z), Vector3.down);
             walls.Quad(assets.wall, low, new Vector3(high.x, 0f, low.z), new Vector3(high.x, high.y, low.z), new Vector3(low.x, high.y, low.z), Vector3.forward);
             walls.Quad(assets.wall, new Vector3(low.x, 0f, high.z), new Vector3(high.x, 0f, high.z), high, new Vector3(low.x, high.y, high.z), Vector3.back);
+            WallWithDoor(walls, assets.wall, 0f, Vector3.right, CollarHalf, CollarBottom, CollarTop);
             WallWithDoor(walls, assets.wallDark, ChamberInner, Vector3.left, ChamberHalf, 0f, ChamberHeight);
             WallWithDoor(walls, assets.wallDark, ChamberOuter, Vector3.right, ChamberHalf, 0f, ChamberHeight);
             DoorLining(walls, ChamberInner, 0f);
             DoorLining(walls, HatchFace, ChamberOuter);
-            foreach (float x in new[] { ChamberInner - 0.02f, ChamberOuter + 0.02f }) AirlockTrim(walls, x);
+            foreach (float x in new[] { 0.02f, ChamberInner - 0.02f, ChamberOuter + 0.02f }) AirlockTrim(walls, x);
 
             // Oxygen bottles and ceiling lights
             float rear = -ChamberHalf + 0.13f;
@@ -107,26 +111,25 @@ namespace SpaceGame.EditorTools
         void AirlockOutside(Module module)
         {
             MeshBuilder exterior = module.hull;
-            // The casing grows out of the room and tapers towards the hatch. Each entry: x, bottom, top.
-            var profile = new[] { new Vector3(0f, -0.36f, 2.76f), new Vector3(-1.2f, -0.36f, 2.76f), new Vector3(HatchFace, -0.15f, 2.5f) };
-            for (int i = 0; i < 2; i++)
+            // Tapers from the collar towards the hatch. Each entry: x, bottom, top, half the width.
+            var profile = new[]
             {
-                Vector3 a = profile[i], b = profile[i + 1];
-                Material skin = i == 0 ? assets.hullAccent : assets.hull;
-                exterior.Quad(skin, new Vector3(a.x, a.z, -ModuleHalf), new Vector3(b.x, b.z, -ModuleHalf),
-                    new Vector3(b.x, b.z, ModuleHalf), new Vector3(a.x, a.z, ModuleHalf), Vector3.up);
-                exterior.Quad(assets.hullDark, new Vector3(a.x, a.y, -ModuleHalf), new Vector3(b.x, b.y, -ModuleHalf),
-                    new Vector3(b.x, b.y, ModuleHalf), new Vector3(a.x, a.y, ModuleHalf), Vector3.down);
-                foreach (float z in new[] { -ModuleHalf, ModuleHalf })
-                    exterior.Quad(skin, new Vector3(a.x, a.y, z), new Vector3(b.x, b.y, z), new Vector3(b.x, b.z, z), new Vector3(a.x, a.z, z),
-                        z < 0f ? Vector3.back : Vector3.forward);
+                new Vector4(0f, CollarBottom, CollarTop, CollarHalf), new Vector4(CollarDepth, CollarBottom, CollarTop, CollarHalf),
+                new Vector4(-0.7f, -0.36f, 2.78f, 1.16f), new Vector4(-1.5f, -0.36f, 2.78f, 1.16f), new Vector4(HatchFace, -0.18f, 2.5f, 1.08f)
+            };
+            for (int i = 0; i < profile.Length - 1; i++)
+            {
+                Vector4 a = profile[i], b = profile[i + 1];
+                Material skin = i == 2 ? assets.hullAccent : assets.hull;
+                exterior.Quad(skin, At(a, 1f, -1f), At(b, 1f, -1f), At(b, 1f, 1f), At(a, 1f, 1f), Vector3.up);
+                exterior.Quad(assets.hullDark, At(a, 0f, -1f), At(b, 0f, -1f), At(b, 0f, 1f), At(a, 0f, 1f), Vector3.down);
+                foreach (float side in new[] { -1f, 1f })
+                    exterior.Quad(skin, At(a, 0f, side), At(b, 0f, side), At(b, 1f, side), At(a, 1f, side), Vector3.forward * side);
             }
-            WallWithDoor(exterior, assets.hull, HatchFace, Vector3.left, ModuleHalf, -0.15f, 2.5f);
+            WallWithDoor(exterior, assets.hull, HatchFace, Vector3.left, 1.08f, -0.18f, 2.5f);
             AirlockTrim(exterior, HatchFace - 0.02f);
-            // The room is wider than the module: this closes what would be the way to a room beside it.
-            foreach (float side in new[] { -1f, 1f })
-                exterior.Quad(assets.hull, new Vector3(0f, -0.35f, side * ModuleHalf), new Vector3(0f, -0.35f, side * HalfLength),
-                    new Vector3(0f, 2.75f, side * HalfLength), new Vector3(0f, 2.75f, side * ModuleHalf), Vector3.left);
+
+            static Vector3 At(Vector4 profile, float height, float side) => new Vector3(profile.x, Mathf.Lerp(profile.y, profile.z, height), profile.w * side);
 
             // Handrails
             foreach (float z in new[] { -0.73f, 0.73f })
@@ -173,14 +176,14 @@ namespace SpaceGame.EditorTools
         /// <summary>Boxes for walking in the chamber. In vacuum the detailed hull takes over.</summary>
         static void AirlockCollision(Transform collision)
         {
-            const float door = DoorWidth * 0.5f, end = HatchFace - 0.26f, side = ModuleHalf;
-            Block("Floor", new Vector3(end, -0.5f, -side), new Vector3(0f, 0f, side));
-            Block("Ceiling", new Vector3(end, ChamberHeight, -side), new Vector3(0f, 2.9f, side));
-            Block("Rear Wall", new Vector3(end, 0f, -side), new Vector3(0f, 2.9f, -ChamberHalf));
-            Block("Front Wall", new Vector3(end, 0f, ChamberHalf), new Vector3(0f, 2.9f, side));
-            Block("Outer Wall", new Vector3(end, 0f, -side), new Vector3(ChamberOuter, 2.9f, side));
-            Block("Inner Wall", new Vector3(ChamberInner, 0f, -ChamberHalf), new Vector3(0f, 2.9f, -door));
-            Block("Inner Wall", new Vector3(ChamberInner, 0f, door), new Vector3(0f, 2.9f, ChamberHalf));
+            const float door = DoorWidth * 0.5f, end = HatchFace - 0.26f, side = CollarHalf;
+            Block("Floor", new Vector3(end, CollarBottom, -side), new Vector3(0f, 0f, side));
+            Block("Ceiling", new Vector3(end, ChamberHeight, -side), new Vector3(0f, CollarTop, side));
+            Block("Rear Wall", new Vector3(end, 0f, -side), new Vector3(0f, CollarTop, -ChamberHalf));
+            Block("Front Wall", new Vector3(end, 0f, ChamberHalf), new Vector3(0f, CollarTop, side));
+            Block("Outer Wall", new Vector3(end, 0f, -side), new Vector3(ChamberOuter, CollarTop, side));
+            Block("Inner Wall", new Vector3(ChamberInner, 0f, -ChamberHalf), new Vector3(0f, CollarTop, -door));
+            Block("Inner Wall", new Vector3(ChamberInner, 0f, door), new Vector3(0f, CollarTop, ChamberHalf));
 
             void Block(string name, Vector3 min, Vector3 max) => Solid(collision, name, (min + max) * 0.5f, max - min);
         }

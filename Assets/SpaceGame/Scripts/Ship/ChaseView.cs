@@ -20,10 +20,10 @@ namespace SpaceGame
         float pullback, size;
 
         /// <summary>Moves back to keep a bigger ship in view, and turns around its middle.</summary>
-        public void Fit(Rect outline)
+        public void Fit(Bounds whole)
         {
-            transform.localPosition = new Vector3(outline.center.x, 1.2f, outline.center.y);
-            size = outline.height * 0.6f + outline.width * 0.4f - 5f;
+            transform.localPosition = whole.center;
+            size = whole.size.z * 0.6f + whole.size.x * 0.4f + whole.size.y * 0.3f - 6f;
         }
 
         void LateUpdate()

@@ -11,13 +11,6 @@ namespace SpaceGame
         public bool boost;
     }
 
-    /// <summary>Part of the hull for collisions: a thick line along the ship.</summary>
-    [Serializable]
-    public struct HullSpan
-    {
-        public float x, tail, nose;
-    }
-
     /// <summary>
     /// Flight model. The ship object itself stays at the world origin and the universe moves around it.
     /// That keeps walking around inside simple (gravity is always -Y) and avoids floating-point jitter,
@@ -55,9 +48,8 @@ namespace SpaceGame
         public float turnResponse = 6f;
 
         [Header("Collision")]
-        public float hullRadius = 3f;
-        [Tooltip("The middle of the cockpit, along Z.")]
-        public float cockpit = 4.5f;
+        [Tooltip("Stays this far away from things (m).")]
+        public float margin = 0.3f;
         public float bounce = 0.35f;
 
         [NonSerialized] public ShipControls controls;
@@ -92,14 +84,14 @@ namespace SpaceGame
             Engines == 0 ? "The ship has no engine. Press F to stand up, then B to build one." :
             hull.Disabled ? "The engines are offline. Repair them at a repair console." : null;
         public int Engines { get; private set; }
-        /// <summary>0 to 1. Less than 1 if there are too few engines for all the rooms.</summary>
+        /// <summary>0 to 1. Less than 1 if there are too few engines for all the blocks.</summary>
         public float Power { get; private set; } = 1f;
         /// <summary>The ship from above, in ship space: X to the right and Y to the front.</summary>
         public Rect Outline { get; private set; }
         /// <summary>From the origin to the furthest corner of the ship.</summary>
         public float Reach { get; private set; }
+        public HullShape Shape { get; private set; }
 
-        HullSpan[] spans;
         Vector3 flow;  // how fast space itself moves here
         Vector3 drift; // the same, but only inside the tesseract
         float sinceSaved;
@@ -114,12 +106,13 @@ namespace SpaceGame
 
         void OnApplicationQuit() => FlightSave.Write(this);
 
-        /// <summary>Called when the parts of the ship have changed, and before it starts.</summary>
-        public void Fit(HullSpan[] spans, Rect outline, int engines, float power)
+        /// <summary>Called when the ship has another shape, and before it starts.</summary>
+        public void Fit(HullShape shape, int engines, float power)
         {
-            this.spans = spans;
-            Outline = outline;
-            Reach = new Vector2(Mathf.Max(-outline.xMin, outline.xMax), Mathf.Max(-outline.yMin, outline.yMax)).magnitude;
+            Shape = shape;
+            Vector3 low = shape.whole.min, high = shape.whole.max;
+            Outline = Rect.MinMaxRect(low.x, low.z, high.x, high.z);
+            Reach = new Vector3(Mathf.Max(-low.x, high.x), Mathf.Max(-low.y, high.y), Mathf.Max(-low.z, high.z)).magnitude;
             Engines = engines;
             Power = power;
         }
@@ -246,7 +239,7 @@ namespace SpaceGame
 
         void Collide()
         {
-            // The hull is treated as capsules, obstacles as spheres.
+            // The hull is treated as boxes, obstacles as spheres.
             for (int i = 0; i < SpaceObstacle.All.Count; i++)
             {
                 SpaceObstacle obstacle = SpaceObstacle.All[i];
@@ -263,15 +256,14 @@ namespace SpaceGame
         void HitGround()
         {
             if (space.Altitude(Position) > 50f + Reach) return;
-            foreach (HullSpan span in spans)
-                for (int i = 0; i <= 2; i++)
-                {
-                    Vector3 point = Position + Rotation * new Vector3(span.x, 1f, Mathf.Lerp(span.tail, span.nose, i * 0.5f));
-                    float gap = space.Altitude(point) - hullRadius;
-                    if (gap >= 0f) continue;
-                    Position -= space.Up(point) * gap;
-                    Bounce(space.GroundNormal(point));
-                }
+            foreach (Vector3 corner in Shape.corners)
+            {
+                Vector3 point = Position + Rotation * corner;
+                float gap = space.Altitude(point) - margin;
+                if (gap >= 0f) continue;
+                Position -= space.Up(point) * gap;
+                Bounce(space.GroundNormal(point));
+            }
         }
 
         void Bounce(Vector3 normal)
@@ -290,16 +282,18 @@ namespace SpaceGame
         float GapTo(SpaceObstacle obstacle, out Vector3 away)
         {
             Vector3 center = Quaternion.Inverse(Rotation) * (obstacle.UniversePosition - Position); // in ship space
-            float closest = float.MaxValue;
             away = Vector3.zero;
-            foreach (HullSpan span in spans)
+            float farAway = center.magnitude - Reach - obstacle.radius - margin;
+            if (farAway > 0f) return farAway;
+            float closest = float.MaxValue;
+            foreach (Bounds box in Shape.boxes)
             {
-                Vector3 offset = new Vector3(span.x, 1f, Mathf.Clamp(center.z, span.tail, span.nose)) - center;
+                Vector3 offset = box.ClosestPoint(center) - center;
                 if (offset.magnitude >= closest) continue;
                 closest = offset.magnitude;
                 away = Rotation * offset;
             }
-            return closest - obstacle.radius - hullRadius;
+            return closest - obstacle.radius - margin;
         }
 
         /// <summary>Moves a camera around the ship up if it would be in the ground of a planet.</summary>

@@ -16,7 +16,7 @@ namespace SpaceGame.EditorTools
         public const string ScenePath = AssetLibrary.Root + "/Scenes/Main.unity";
 
         /// <summary>Raise this when the builders change, so projects with an older scene are offered a rebuild.</summary>
-        const string Version = "11";
+        const string Version = "12";
         const string VersionPath = AssetLibrary.Generated + "/SceneVersion.txt";
         const string AskedKey = "SpaceGame.AskedToRebuild";
 
@@ -49,7 +49,7 @@ namespace SpaceGame.EditorTools
 
         [MenuItem("Space Game/Delete Saved Ship")]
         static void DeleteSavedShip() =>
-            Delete(ShipStructure.SavePath, "Delete saved ship?", "The game starts again with just a cockpit.");
+            Delete(ShipStructure.SavePath, "Delete saved ship?", "The game starts again with the default ship.");
 
         [MenuItem("Space Game/Delete Station Progress")]
         static void DeleteStationProgress() =>
@@ -191,23 +191,26 @@ namespace SpaceGame.EditorTools
             space.Tesseract.music = Loop(space.Tesseract.gameObject, "Audio/tesseract_loop.wav", 0f);
             hud.tesseract = space.Tesseract;
 
-            DeckPlan deckPlan = HudBuilder.BuildDeckPlan(hud);
-            deckPlan.structure = ship.Structure;
-            deckPlan.view = ship.Yard;
-            deckPlan.cameraRig = rig;
-            deckPlan.player = controller;
-            deckPlan.sound = Loop(game, "Audio/click.wav", 0.6f);
-            deckPlan.sound.loop = false;
             var building = player.gameObject.AddComponent<BuildMode>();
             building.player = controller;
             building.structure = ship.Structure;
-            building.deckPlan = deckPlan;
+            building.outside = ship.Outside;
             building.airlock = ship.Airlock;
             building.hud = hud;
-            building.sound = deckPlan.sound;
+            building.sound = Loop(game, "Audio/click.wav", 0.6f);
+            building.sound.loop = false;
             hud.building = building;
             interactor.building = building;
+            var lifeSupport = player.gameObject.AddComponent<LifeSupport>();
+            lifeSupport.player = controller;
+            lifeSupport.spacewalk = interactor.spacewalk;
+            lifeSupport.structure = ship.Structure;
+            lifeSupport.building = building;
+            lifeSupport.airlock = ship.Airlock;
+            lifeSupport.ship = ship.Flight;
+            lifeSupport.hud = hud;
 
+            controller.structure = ship.Structure;
             ship.Structure.ufo = space.Ufo;
             ship.Structure.reflections = RenderSetup.ApplyToScene(assets, space.Sun);
             ship.Structure.Preview();
@@ -234,6 +237,7 @@ namespace SpaceGame.EditorTools
             body.stepOffset = 0.25f;
             body.skinWidth = 0.03f;
             body.minMoveDistance = 0f;
+            body.slopeLimit = 50f; // up a slope of blocks
 
             controller = player.AddComponent<PlayerController>();
             controller.head = ShipBuilder.Child(player.transform, "Head");

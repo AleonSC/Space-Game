@@ -86,7 +86,8 @@ namespace SpaceGame
             tube.SetFloat(Travelled, travelled);
             streaks.SetPropertyBlock(tube);
             // Wide enough for the whole ship
-            float width = Mathf.Max(1f, (ship.Outline.width * 0.5f + 12f) / 26f);
+            Bounds whole = ship.Shape.whole;
+            float width = Mathf.Max(1f, (Mathf.Max(whole.extents.x, whole.extents.y) + 12f) / 26f);
             streaks.transform.localScale = new Vector3(width, width, 1f);
         }
 

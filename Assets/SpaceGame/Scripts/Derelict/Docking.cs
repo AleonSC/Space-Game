@@ -163,7 +163,9 @@ namespace SpaceGame
         {
             get
             {
-                float beyond = HatchOutward.x < 0f ? Hatch.x - ship.Outline.xMin : ship.Outline.xMax - Hatch.x;
+                Bounds whole = ship.Shape.whole;
+                Vector3 outward = HatchOutward, hatch = Hatch - whole.center;
+                float beyond = Mathf.Abs(outward.x) * whole.extents.x + Mathf.Abs(outward.z) * whole.extents.z - Vector3.Dot(hatch, outward);
                 return Mathf.Max(0f, beyond) + Clearance;
             }
         }

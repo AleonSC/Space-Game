@@ -378,16 +378,18 @@ namespace SpaceGame
             float left = place.x - outline.xMin + clearance, right = outline.xMax + clearance - place.x;
             float behind = place.z - outline.yMin + clearance, ahead = outline.yMax + clearance - place.z;
             float inside = Mathf.Min(Mathf.Min(left, right), Mathf.Min(behind, ahead)); // how far it is over or under the ship
-            var above = new Vector2(hatch.x - place.x, hatch.z - place.z);
+            float across = new Vector2(hatch.x - place.x, hatch.z - place.z).magnitude;
+            if (across < 0.6f && place.y > hatch.y - 0.3f) return hatch;
 
-            if (place.y < hatch.y - 0.3f && inside > -12f)
+            float top = Mathf.Max(hatch.y, ship.Shape.whole.max.y + 1.5f);
+            if (place.y < top - 0.3f && inside > -12f)
             {
                 // Out from below it, then straight up
-                if (inside <= 0f) return new Vector3(place.x, hatch.y + 3f, place.z);
+                if (inside <= 0f || place.y > hatch.y - 0.3f) return new Vector3(place.x, top + 3f, place.z);
                 Vector3 aside = inside == left ? Vector3.left : inside == right ? Vector3.right : inside == behind ? Vector3.back : Vector3.forward;
                 return place + aside * (inside + 1f);
             }
-            return hatch + Vector3.up * Mathf.Min(above.magnitude * 0.4f, 60f);
+            return new Vector3(hatch.x, top + Mathf.Min(across * 0.4f, 60f), hatch.z);
         }
 
         void LateUpdate()

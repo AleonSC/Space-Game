@@ -5,28 +5,6 @@ using UnityEngine;
 namespace SpaceGame
 {
     [Serializable]
-    public struct WallStyle
-    {
-        public string name;
-        public Material wall, dark, accent;
-    }
-
-    [Serializable]
-    public struct FloorStyle
-    {
-        public string name;
-        public Material floor;
-    }
-
-    [Serializable]
-    public struct LightStyle
-    {
-        public string name;
-        public Color light;
-        [ColorUsage(false, true)] public Color strip;
-    }
-
-    [Serializable]
     public struct ItemColor
     {
         public string name;
@@ -34,47 +12,35 @@ namespace SpaceGame
     }
 
     /// <summary>
-    /// The parts that rooms are put together from. The parts are hidden children of this object, copied when needed.
+    /// What the ship is built from. The parts and the furniture are hidden children of this object, copied when needed.
     /// </summary>
     public class ShipKit : MonoBehaviour
     {
-        [Header("Rooms")]
-        [Tooltip("Closed, and with a window.")]
-        public GameObject[] floors;
-        [Tooltip("Closed, and with a window. With the light, and a tether spot on the roof.")]
-        public GameObject[] ceilings;
-        [Tooltip("The right side of a room, in the order of WallKind.")]
-        public GameObject[] sides;
-        [Tooltip("The front of a room with space behind it, in the order of WallKind. No doors.")]
-        public GameObject[] ends;
-        [Tooltip("The front of a room with another room behind it, in the order of WallKind. No windows.")]
-        public GameObject[] partitions;
-        public GameObject door;
+        [Header("Blocks, in the order of BlockColor")]
+        public Material[] hull;
+        public Material[] floor;
+        [Tooltip("Of the light from light blocks.")]
+        public Color[] lightColors;
+        [Tooltip("For all light blocks. Copied and tinted.")]
+        public Material light;
+        public float lightGlow = 2.2f;
+        public Material glass;
 
-        [Header("Attached to rooms")]
-        public ShipEngine engine;
-        [Tooltip("What an engine is attached with to a room in front of it, and to one on its right.")]
-        public GameObject engineMountFront, engineMountSide;
-        [Tooltip("To the left and to the right of a room.")]
-        public GameObject leftWing, rightWing;
-        [Tooltip("Where a leg comes out of the hull.")]
-        public GameObject gearHousing;
+        [Header("Parts")]
+        [Tooltip("In the order of ShipPart.All. Empty for the airlock, because there is only one.")]
+        public GameObject[] parts;
         public LandingLeg leg;
+        [Tooltip("Where the leg under the cockpit comes out.")]
+        public GameObject noseHousing;
 
         [Header("Furniture")]
         public Fitting[] fittings;
-
-        [Header("Colours. The first of each is what the parts are made with.")]
-        public WallStyle[] wallStyles;
-        public FloorStyle[] floorStyles;
-        public LightStyle[] lightStyles;
+        [Tooltip("The first is what they are made with.")]
         public ItemColor[] itemColors;
 
         [Header("While building")]
         public Material ghostMaterial;
         public Material blockedMaterial;
-        [Tooltip("The edges of a box of 1 m, to show a place on the ship.")]
-        public Renderer marker;
 
         Dictionary<string, Fitting> byId;
 

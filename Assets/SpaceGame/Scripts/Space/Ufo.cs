@@ -2,6 +2,12 @@ using UnityEngine;
 
 namespace SpaceGame
 {
+    /// <summary>A window of the ship, in ship space.</summary>
+    public struct ShipWindow
+    {
+        public Vector3 place, outward;
+    }
+
     /// <summary>
     /// Visits every so often: streaks past, hovers at a distance where the player can see it, then leaves.
     /// It keeps pace with the ship and bolts when charged at. Lives directly under the Universe object.
@@ -22,8 +28,7 @@ namespace SpaceGame
         public Hud hud;
         [Tooltip("Hidden between visits.")]
         public GameObject body;
-        [Tooltip("The middle of each of the ship's windows, in ship space.")]
-        public Vector3[] windows;
+        [System.NonSerialized] public ShipWindow[] windows = new ShipWindow[0];
 
         [Header("Visits (seconds, shortest to longest)")]
         public float firstVisit = 60f;
@@ -214,13 +219,13 @@ namespace SpaceGame
         {
             Vector3 best = Vector3.forward;
             float bestScore = float.MinValue;
-            foreach (Vector3 window in windows)
+            foreach (ShipWindow window in windows)
             {
-                Vector3 outward = Mathf.Abs(window.x) > 0.1f ? Vector3.right * Mathf.Sign(window.x) : Vector3.forward;
-                Vector3 toWindow = window - eye.position;
+                Vector3 outward = window.outward;
+                Vector3 toWindow = window.place - eye.position;
                 float score = Vector3.Dot(eye.forward, toWindow.normalized);
                 // The walls the player collides with have no window openings, so stop just short of them.
-                if (Physics.Linecast(eye.position, window - outward * 0.45f, out _,
+                if (Physics.Linecast(eye.position, window.place - outward * 0.45f, out _,
                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) score -= 10f;
                 if (score <= bestScore) continue;
                 bestScore = score;

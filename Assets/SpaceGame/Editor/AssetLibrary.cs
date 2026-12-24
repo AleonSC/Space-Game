@@ -11,7 +11,6 @@ namespace SpaceGame.EditorTools
         public const string Root = "Assets/SpaceGame";
         public const string Generated = Root + "/Generated";
         const string MeshPath = Generated + "/Meshes.asset";
-        const float StripStrength = 1.9f;
 
         // Ship interior
         public readonly Material wall, wallDark, floor, trim, fabric, accent, lightStrip, screen, console;
@@ -20,11 +19,12 @@ namespace SpaceGame.EditorTools
         // Space
         public readonly Material rock, globe, rings, beaconGlow, beaconBeam, warp, reactor, dust, sky, blackHole, tesseract;
         public readonly Material ufoHull, ufoRim, ufoDome, ufoGlow;
-        // Furniture and colours to choose from in build mode
+        // Blocks, by colour. There is one material for all light blocks, which the game tints
+        public readonly Material[] hullBlocks, floorBlocks;
+        public readonly Material lightBlock;
+        public readonly Color[] blockLight;
+        // Furniture and its colours
         public readonly Material leaf, soil, water, lampGlow, growGlow, picture, hologram, ghost, blockedGhost;
-        public readonly WallStyle[] wallStyles;
-        public readonly FloorStyle[] floorStyles;
-        public readonly LightStyle[] lightStyles;
         public readonly ItemColor[] itemColors;
         // Abandoned stations
         public readonly Material deadScreen, deadLeaf, stationLight, cellGlow, emergencyGlow, logGlow, solarPanel;
@@ -45,7 +45,7 @@ namespace SpaceGame.EditorTools
             fabric = Lit("Fabric", new Color(0.20f, 0.28f, 0.42f), 0f, 0.15f);
             accent = Lit("Accent", new Color(0.85f, 0.36f, 0.08f), 0.1f, 0.5f);
             console = Lit("Console", new Color(0.09f, 0.10f, 0.12f), 0.3f, 0.6f);
-            lightStrip = Glow("Light Strip", new Color(0.80f, 0.92f, 1f), StripStrength);
+            lightStrip = Glow("Light Strip", new Color(0.80f, 0.92f, 1f), 1.9f);
             screen = Glow("Screen", new Color(0.02f, 0.10f, 0.16f), 0.15f);
 
             hull = Lit("Hull", new Color(0.78f, 0.79f, 0.80f), 0.25f, 0.5f, "Hull", 4f);
@@ -90,36 +90,29 @@ namespace SpaceGame.EditorTools
             ghost = Ghost("Preview", new Color(0.25f, 1.1f, 0.55f, 0.5f));
             blockedGhost = Ghost("Preview Blocked", new Color(1.3f, 0.2f, 0.12f, 0.5f));
 
-            wallStyles = new[]
+            // In the order of BlockColor
+            var blockColors = new[]
             {
-                new WallStyle { name = "White", wall = wall, dark = wallDark, accent = accent },
-                Walls("Graphite", new Color(0.40f, 0.42f, 0.45f), new Color(0.21f, 0.22f, 0.25f), new Color(0.88f, 0.66f, 0.10f)),
-                Walls("Midnight", new Color(0.25f, 0.36f, 0.55f), new Color(0.14f, 0.20f, 0.33f), new Color(0.75f, 0.52f, 0.28f)),
-                Walls("Moss", new Color(0.44f, 0.55f, 0.40f), new Color(0.21f, 0.29f, 0.20f), new Color(0.85f, 0.80f, 0.62f)),
-                Walls("Sand", new Color(0.76f, 0.66f, 0.50f), new Color(0.32f, 0.24f, 0.17f), new Color(0.20f, 0.45f, 0.50f)),
-                Walls("Rust", new Color(0.62f, 0.27f, 0.16f), new Color(0.30f, 0.15f, 0.11f), new Color(0.80f, 0.76f, 0.70f)),
-                Walls("Cocoa", new Color(0.55f, 0.41f, 0.30f), new Color(0.29f, 0.20f, 0.15f), new Color(0.86f, 0.62f, 0.25f)),
-                Walls("Plum", new Color(0.50f, 0.34f, 0.54f), new Color(0.25f, 0.17f, 0.29f), new Color(0.35f, 0.75f, 0.72f))
+                new Color(0.76f, 0.77f, 0.78f), new Color(0.56f, 0.58f, 0.61f), new Color(0.36f, 0.38f, 0.41f), new Color(0.18f, 0.195f, 0.22f),
+                new Color(0.055f, 0.06f, 0.07f), new Color(0.52f, 0.09f, 0.06f), new Color(0.80f, 0.31f, 0.06f), new Color(0.84f, 0.60f, 0.09f),
+                new Color(0.70f, 0.60f, 0.44f), new Color(0.32f, 0.20f, 0.12f), new Color(0.15f, 0.36f, 0.15f), new Color(0.36f, 0.42f, 0.27f),
+                new Color(0.09f, 0.40f, 0.42f), new Color(0.12f, 0.28f, 0.58f), new Color(0.08f, 0.12f, 0.25f), new Color(0.31f, 0.15f, 0.41f)
             };
-            floorStyles = new[]
+            hullBlocks = new Material[blockColors.Length];
+            floorBlocks = new Material[blockColors.Length];
+            for (int i = 0; i < blockColors.Length; i++)
             {
-                new FloorStyle { name = "Steel", floor = floor },
-                Floor("Black steel", new Color(0.19f, 0.20f, 0.23f), 0.5f, 0.5f),
-                Floor("Green", new Color(0.18f, 0.30f, 0.16f), 0f, 0.15f),
-                Floor("Blue carpet", new Color(0.18f, 0.28f, 0.46f), 0f, 0.05f),
-                Floor("Brown", new Color(0.36f, 0.22f, 0.13f), 0f, 0.45f),
-                Floor("White tiles", new Color(0.74f, 0.76f, 0.78f), 0.1f, 0.7f),
-                Floor("Red carpet", new Color(0.38f, 0.09f, 0.08f), 0f, 0.05f)
-            };
-            lightStyles = new[]
+                hullBlocks[i] = Lit($"Block {(BlockColor)i}", blockColors[i], i == (int)BlockColor.Silver ? 0.55f : 0.2f, 0.45f, "Block", 2f);
+                floorBlocks[i] = Lit($"Floor Block {(BlockColor)i}", blockColors[i], 0.4f, 0.45f, "Floor", 1f);
+            }
+            blockLight = new[]
             {
-                Lights("Daylight", new Color(0.88f, 0.95f, 1f), new Color(0.80f, 0.92f, 1f)),
-                Lights("Warm", new Color(1f, 0.80f, 0.58f), new Color(1f, 0.74f, 0.48f)),
-                Lights("Blue", new Color(0.62f, 0.78f, 1f), new Color(0.35f, 0.60f, 1f)),
-                Lights("Greenhouse", new Color(0.92f, 0.78f, 1f), new Color(0.88f, 0.62f, 1f)),
-                Lights("Red", new Color(1f, 0.35f, 0.25f), new Color(1f, 0.25f, 0.15f)),
-                Lights("Green", new Color(0.55f, 1f, 0.65f), new Color(0.4f, 1f, 0.55f))
+                new Color(0.88f, 0.95f, 1f), new Color(0.74f, 0.86f, 1f), new Color(0.60f, 0.62f, 0.65f), new Color(0.32f, 0.34f, 0.38f),
+                new Color(0.22f, 0.10f, 0.55f), new Color(1f, 0.28f, 0.18f), new Color(1f, 0.58f, 0.26f), new Color(1f, 0.84f, 0.42f),
+                new Color(1f, 0.82f, 0.62f), new Color(1f, 0.52f, 0.20f), new Color(0.42f, 1f, 0.48f), new Color(0.72f, 1f, 0.52f),
+                new Color(0.32f, 1f, 0.90f), new Color(0.35f, 0.58f, 1f), new Color(0.20f, 0.28f, 0.95f), new Color(0.80f, 0.42f, 1f)
             };
+            lightBlock = Glow("Light Block", Color.white, 1f);
             itemColors = new[]
             {
                 new ItemColor { name = "blue", fabric = fabric, accent = accent },
@@ -153,20 +146,6 @@ namespace SpaceGame.EditorTools
             hull = Lit($"{name} Hull", hull, 0.25f, 0.4f, "HullWorn", 4f, "Hull"),
             hullDark = Lit($"{name} Hull Dark", dark, 0.4f, 0.4f, "HullWorn", 4f, "Hull")
         };
-
-        static WallStyle Walls(string name, Color wall, Color dark, Color accent) => new WallStyle
-        {
-            name = name,
-            wall = Lit($"Wall {name}", wall, 0.15f, 0.45f, "Panel", 2f),
-            dark = Lit($"Wall {name} Dark", dark, 0.3f, 0.5f, "Panel", 2f),
-            accent = Lit($"Wall {name} Accent", accent, 0.1f, 0.5f)
-        };
-
-        static FloorStyle Floor(string name, Color color, float metallic, float smoothness) =>
-            new FloorStyle { name = name, floor = Lit($"Floor {name}", color, metallic, smoothness, "Floor", 1f) };
-
-        static LightStyle Lights(string name, Color light, Color strip) =>
-            new LightStyle { name = name, light = light, strip = strip * StripStrength };
 
         static ItemColor Colors(string name, Color fabric, Color accent) => new ItemColor
         {
